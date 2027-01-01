@@ -153,5 +153,11 @@
     "taken": "Un tag porte déjà ce nom. Change le nom, ou ferme et refuse la suggestion.",
     "decided": "{{name}} : c’est déjà décidé.",
     "noNames": "Impossible de charger qui a demandé."
+  },
+  "lookalikes": {
+    "title": "Doublons possibles",
+    "hint": "Des noms écrits presque pareil. Ouvres-en un pour le fusionner avec l’autre.",
+    "books_one": "{{count}} livre",
+    "books_other": "{{count}} livres"
   }
 }

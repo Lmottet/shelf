@@ -224,6 +224,8 @@ export const seriesKeys = {
   detail: (id: string) => [...seriesKeys.all, 'detail', id] as const as DataTag<readonly ['series', 'detail', string], SeriesPage, ApiError>,
   /** The Series whose name holds a text (`GET /series?q=`). */
   searches: () => ['series', 'search'] as const,
+  /** Those whose names read alike (`GET /series/lookalikes`). */
+  lookalikes: () => ['series', 'lookalikes'] as const,
   search: (text: string) => [...seriesKeys.searches(), text] as const,
 };
 
@@ -263,6 +265,8 @@ export const authorKeys = {
   detail: (id: string) => ['authors', 'detail', id] as const as DataTag<readonly ['authors', 'detail', string], AuthorPage, ApiError>,
   /** The Authors whose name holds a text (`GET /authors?q=`). */
   searches: () => ['authors', 'search'] as const,
+  /** Those whose names read alike (`GET /authors/lookalikes`). */
+  lookalikes: () => ['authors', 'lookalikes'] as const,
   search: (text: string) => [...authorKeys.searches(), text] as const,
 };
 

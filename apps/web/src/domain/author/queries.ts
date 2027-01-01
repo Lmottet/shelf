@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { deleteAuthor, getAuthor, mergeAuthor, renameAuthor, searchAuthors } from '@shelf/contract';
+import { deleteAuthor, getAuthor, listLookalikeAuthors, mergeAuthor, renameAuthor, searchAuthors } from '@shelf/contract';
 import type { AuthorPage } from '@shelf/contract/model';
 import { authorKeys, authorQueryOptions } from '@shelf/shared';
 
@@ -87,5 +87,15 @@ export function useDeleteAuthor(id: string, leave: () => Promise<unknown>) {
       await unwrap(deleteAuthor(id));
     },
     onSuccess: () => forget(leave),
+  });
+}
+
+/** Those whose names read alike, for an Admin to merge. */
+export function useAuthorLookalikes() {
+  return useQuery({
+    // Their book counts too: a book moved between two shows.
+    meta: { shows: ['author', 'edition'] },
+    queryKey: authorKeys.lookalikes(),
+    queryFn: ({ signal }) => unwrap(listLookalikeAuthors({ signal })),
   });
 }

@@ -96,6 +96,7 @@ function useOpen(list: ReactNode): (editionId: string) => void {
 }
 
 export function AuthorList({ editions, open }: Readonly<{ editions: readonly Edition[]; open: Open }>) {
+  const { t } = useTranslation('domain');
   const language = useLanguage();
   return (
     <ul className='divide-y border-y'>
@@ -103,7 +104,11 @@ export function AuthorList({ editions, open }: Readonly<{ editions: readonly Edi
         <Book
           key={edition.id}
           edition={edition}
-          facts={[edition.publication_year ?? null, edition.language ? languageName(edition.language, language) : null]}
+          facts={[
+            edition.publication_year ?? null,
+            edition.language ? languageName(edition.language, language) : null,
+            t(formatLabelKey(edition.format)),
+          ]}
           open={open}
         />
       ))}
