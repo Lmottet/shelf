@@ -1,6 +1,5 @@
-//! Whose a Reading is, for everything that hangs off one: the owner's, or one
-//! on an item of a viewed Library. A Reading that is not there that way is the
-//! usual 404. It sits below `progress` and `sittings`, which both ask.
+//! The owner's Reading, for everything that hangs off one. Another User's
+//! Reading is the usual 404. It sits below `progress` and `sittings`, which both ask.
 
 use sqlx::{PgConnection, PgExecutor};
 
@@ -8,7 +7,7 @@ use crate::{
     day::Day,
     editions::{Format, Length},
     error::ApiError,
-    ids::{LibraryId, LibraryItemId, ReadingId, UserId},
+    ids::{LibraryItemId, ReadingId, UserId},
     reading_days::Span,
 };
 
@@ -82,31 +81,4 @@ pub(crate) async fn lock_own(
         .fetch_optional(conn)
         .await?
         .ok_or(ApiError::NotFound)
-}
-
-/// The Edition's Length, for a Reading on that item in that Library.
-pub(crate) async fn in_library(
-    db: impl PgExecutor<'_>,
-    library: LibraryId,
-    item: LibraryItemId,
-    reading: ReadingId,
-) -> Result<Length, ApiError> {
-    sqlx::query!(
-        "SELECT e.page_count, e.chapter_count, e.duration_minutes
-         FROM readings r
-         JOIN library_items i ON i.id = r.library_item_id
-         JOIN editions e ON e.id = i.edition_id
-         WHERE r.id = $1 AND i.id = $2 AND i.library_id = $3",
-        reading.get(),
-        item.get(),
-        library.get(),
-    )
-    .map(|row| Length {
-        page_count: row.page_count,
-        chapter_count: row.chapter_count,
-        duration_minutes: row.duration_minutes,
-    })
-    .fetch_optional(db)
-    .await?
-    .ok_or(ApiError::NotFound)
 }

@@ -78,7 +78,6 @@
   "outcome": "How it ended",
   "endsBefore": "It can’t end before it started.",
   "progress": "Progress",
-  "progressOf": "Progress: {{reading}}",
   "noProgress": "No progress logged.",
   "addEntry": "Add for a past day",
   "day": "Day",
