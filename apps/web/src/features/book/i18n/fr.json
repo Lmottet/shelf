@@ -78,7 +78,6 @@
   "outcome": "Fin",
   "endsBefore": "Elle ne peut pas finir avant d’avoir commencé.",
   "progress": "Progression",
-  "progressOf": "Progression : {{reading}}",
   "noProgress": "Aucune progression notée.",
   "addEntry": "Ajouter pour un jour passé",
   "day": "Jour",

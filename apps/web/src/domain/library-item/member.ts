@@ -6,9 +6,7 @@ import {
   listLibraries,
   listLibraryFinishedReadings,
   listLibraryItemLoans,
-  listLibraryItemProgressEntries,
   listLibraryItemQuotes,
-  listLibraryItemReadings,
   listReadingNow,
   viewLibrary,
 } from '@shelf/contract';
@@ -20,7 +18,7 @@ import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
 
 import { ofYear } from './of-year';
-import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, readingSubjects, statsSubjects } from './subjects';
+import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, statsSubjects } from './subjects';
 
 // Someone else's copy, read-only.
 
@@ -81,22 +79,6 @@ export function useMemberLibrary(libraryId: string | undefined) {
 
 export function preloadMemberLibrary(queryClient: QueryClient, libraryId: string) {
   preload(queryClient, memberLibraryQuery(libraryId));
-}
-
-export function useMemberReadings(libraryId: string, itemId: string) {
-  return useQuery({
-    meta: { shows: [...readingSubjects] },
-    queryKey: memberLibraryKeys.readings(libraryId, itemId),
-    queryFn: ({ signal }) => unwrap(listLibraryItemReadings(libraryId, itemId, { signal })),
-  });
-}
-
-export function useMemberProgress(libraryId: string, itemId: string, readingId: string) {
-  return useQuery({
-    meta: { shows: [...readingSubjects] },
-    queryKey: memberLibraryKeys.progress(libraryId, itemId, readingId),
-    queryFn: ({ signal }) => unwrap(listLibraryItemProgressEntries(libraryId, itemId, readingId, { signal })),
-  });
 }
 
 export function useMemberQuotes(libraryId: string, itemId: string) {

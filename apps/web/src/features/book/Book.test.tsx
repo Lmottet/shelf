@@ -18,7 +18,6 @@ import {
   getListItemQuotesUrl,
   getListLibraryItemLoansUrl,
   getListLibraryItemQuotesUrl,
-  getListLibraryItemReadingsUrl,
   getListOwnSuggestionsUrl,
   getListProgressEntriesUrl,
   getListReadingsUrl,
@@ -88,7 +87,6 @@ function graceHas(item: OwnLibraryItem) {
       }),
     ),
     get(getListLibraryItemQuotesUrl('lib-2', item.id), () => HttpResponse.json([{ ...aQuote(item), text: 'The ending.', spoiler: true }])),
-    get(getListLibraryItemReadingsUrl('lib-2', item.id), () => HttpResponse.json([])),
     get(getListLibraryItemLoansUrl('lib-2', item.id), () => HttpResponse.json([])),
   );
 }
@@ -299,6 +297,19 @@ describe('A book', () => {
     expect(screen.getByRole('button', { name: /Add as owned/ })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'See your copy' })).not.toBeInTheDocument();
     expect(router.state.location.search).not.toEqual({});
+  });
+
+  it.each([
+    [12, '12%'],
+    [null, 'p. 42'],
+  ])('shows where they are in their copy, with a percentage of %s', async (percent, shown) => {
+    const item = anItem('Kindred', { reading: true });
+    fakeLibrary();
+    graceHas({ ...item, progress: { unit: 'page', position: 42, on: '2026-01-02', percent } });
+    open(item, '?with=lib-2');
+
+    const copy = await screen.findByRole('region', { name: 'Grace’s copy' });
+    expect(await within(copy).findByText(shown, { exact: false })).toBeVisible();
   });
 
   it('adds a book you do not have from someone’s copy, and stays on it', async () => {

@@ -171,8 +171,6 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(readings::create_reading, readings::list_readings))
         .routes(routes!(readings::update_reading, readings::remove_reading))
         .routes(routes!(progress::list, progress::create))
-        .routes(routes!(readings::list_library_item_readings))
-        .routes(routes!(progress::list_library_item_entries))
         .routes(routes!(loans::list_library_item_loans))
         .routes(routes!(progress::update, progress::remove))
         .routes(routes!(sittings::running))

@@ -48,7 +48,7 @@ _Avoid_: Invite code, signup
 ## Library
 
 **Library**:
-The one collection of Library Items that belongs to a User. Every User can see it, with everything in it but its Sittings.
+The one collection of Library Items that belongs to a User. Every User can see it, with everything in it but its Sittings and the history of its Readings and Progress entries.
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
@@ -86,7 +86,7 @@ _Avoid_: Lending, borrowing (as nouns)
 How an Edition is consumed: physical, ebook or audio.
 
 **Reading**:
-One pass through a Library Item, with a start date and a finish date, either of which may be unknown. It is open until it ends as finished or abandoned (DNF), on the finish date or on an unknown one. For an abandoned Reading the finish date records when the User abandoned it. A Library Item can have many Readings, since a book can be read more than once. Visible with the Library.
+One pass through a Library Item, with a start date and a finish date, either of which may be unknown. It is open until it ends as finished or abandoned (DNF), on the finish date or on an unknown one. For an abandoned Reading the finish date records when the User abandoned it. A Library Item can have many Readings, since a book can be read more than once. The list of an item's Readings is its owner's alone; others see its Reading status and the books finished, with their finish dates.
 _Avoid_: Read, session; stopped (a Reading is abandoned, a timer is stopped)
 
 **Length**:
@@ -94,7 +94,7 @@ How long an Edition is, in the unit its Format uses: a page count for physical, 
 _Avoid_: Size, page total
 
 **Progress entry**:
-Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading. Visible with the Library.
+Where a User stood in a Reading on a given day: the page reached (physical), the chapter being read (ebook) or the time remaining (audio). A Reading keeps all its Progress entries; the latest is its current position. Logging progress never starts or finishes a Reading. The entries are their owner's alone; others see the current position of a Reading in progress.
 _Avoid_: Bookmark, checkpoint, update
 
 **Sitting**:
