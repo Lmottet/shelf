@@ -960,3 +960,24 @@ describe('The timer in the header', () => {
     expect(screen.queryByRole('link', { name: 'Timer running: Kindred' })).not.toBeInTheDocument();
   });
 });
+
+const inTides = (position: number) => ({ series: [{ series_id: 'tides', name: 'Tides', position }] });
+
+describe('a Library of audio and print', () => {
+  it('sorts by Series, in order, those outside any last', async () => {
+    fakeLibrary(anItem('Alone'), anItem('Second', inTides(2)), anItem('First', inTides(1)));
+    renderApp('/library?sort=series', en);
+
+    await screen.findByText('3 books');
+    expect(titles()).toEqual(['First', 'Second', 'Alone']);
+  });
+
+  it('says on a print book that you listened to it', async () => {
+    const heard = anItem('Kindred (Full-Cast Edition)', { format: 'audio', author: 'O. E. Butler', finished: '2026-01-02' });
+    fakeLibrary(heard, anItem('Kindred', { author: 'O.E. Butler' }), anItem('Kindred', { author: 'Someone Else' }));
+    renderApp('/library', en);
+
+    await screen.findByText('3 books');
+    expect(screen.getAllByText('Listened to in audio')).toHaveLength(1);
+  });
+});

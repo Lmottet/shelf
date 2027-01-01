@@ -112,6 +112,7 @@ interface PressesProps {
   isAsking: boolean;
   /** A Loan is recorded already, returned or not: from whom is not asked. */
   hasLoan: boolean;
+  isLendable: boolean;
   onReturn: (loanId: string) => void;
   onSet: (ownership: 'owned') => void;
   onAsk: () => void;
@@ -120,7 +121,7 @@ interface PressesProps {
 }
 
 /** What can be done about whose it is, given where it is. */
-function Presses({ ownership, open, isBusy, isAsking, hasLoan, onReturn, onSet, onAsk, onOwn, onBorrow }: Readonly<PressesProps>) {
+function Presses({ ownership, open, isBusy, isAsking, hasLoan, isLendable, onReturn, onSet, onAsk, onOwn, onBorrow }: Readonly<PressesProps>) {
   const { t } = useTranslation(['book', 'libraryItem']);
   const press = (label: string, onClick: () => void, icon?: LucideIcon) => <Press label={label} isBusy={isBusy} onClick={onClick} icon={icon} />;
   let shown;
@@ -142,7 +143,7 @@ function Presses({ ownership, open, isBusy, isAsking, hasLoan, onReturn, onSet, 
           },
           BookCheck,
         )}
-        {press(t('iBorrowed'), onBorrow, Handshake)}
+        {isLendable ? press(t('iBorrowed'), onBorrow, Handshake) : null}
       </>
     );
   } else if (ownership === 'borrowed') {
@@ -187,6 +188,7 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
         isBusy={isBusy}
         isAsking={isFromAsked}
         hasLoan={loans.lines.length > 0}
+        isLendable={item.edition.format !== 'audio'}
         onReturn={(loanId) => {
           giveBack.mutate(loanId);
         }}

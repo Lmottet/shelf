@@ -51,6 +51,8 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
         }
       : null,
     isAtHome: item.ownership === 'owned' && !item.lent,
+    // An audiobook is not handed over.
+    isLendable: item.edition.format !== 'audio',
     toWishlist: () => {
       set.mutate('wishlist');
     },
@@ -67,12 +69,12 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
 
 function CopyItems({ actions, onLend }: Readonly<{ actions: ReturnType<typeof useCopyActions>; onLend: () => void }>) {
   const { t } = useTranslation('book');
-  const { resume, clearRating, isAtHome, toWishlist, toBorrowed } = actions;
+  const { resume, clearRating, isAtHome, isLendable, toWishlist, toBorrowed } = actions;
   if (!resume && !clearRating && !isAtHome) return null;
   return (
     <>
       <DropdownMenuLabel className='text-xs text-muted-foreground'>{t('yourCopy')}</DropdownMenuLabel>
-      {isAtHome ? (
+      {isAtHome && isLendable ? (
         <DropdownMenuItem onSelect={onLend}>
           <Handshake aria-hidden />
           {t('lend')}
@@ -96,10 +98,12 @@ function CopyItems({ actions, onLend }: Readonly<{ actions: ReturnType<typeof us
             <Bookmark aria-hidden />
             {t('toWishlist')}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={toBorrowed}>
-            <BookDown aria-hidden />
-            {t('toBorrowed')}
-          </DropdownMenuItem>
+          {isLendable ? (
+            <DropdownMenuItem onSelect={toBorrowed}>
+              <BookDown aria-hidden />
+              {t('toBorrowed')}
+            </DropdownMenuItem>
+          ) : null}
         </>
       ) : null}
       <DropdownMenuSeparator />

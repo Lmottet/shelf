@@ -8,5 +8,6 @@
   "name": "Series name",
   "nameRequired": "Write a name.",
   "language": "Language",
-  "allLanguages": "All"
+  "allLanguages": "All",
+  "unnumbered": "No number"
 }

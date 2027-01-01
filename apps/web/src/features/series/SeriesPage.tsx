@@ -74,12 +74,15 @@ function Books({ series }: Readonly<{ series: Series }>) {
           ) : null}
           <OwnItemsFailure />
           <ol aria-label={t('books')} className='divide-y border-y'>
-            {inLanguage(series.rows, picked).map((row) => {
+            {inLanguage(series.rows, picked).map((row, index, rows) => {
               const position = positionOf(row, language);
               // A printed label too long for the gutter, such as "Hors-série", stands above its books.
               const isLong = position.length > 4;
+              const before = rows[index - 1];
+              const isFirstUnnumbered = !position && before !== undefined && positionOf(before, language) !== '';
               return (
-                <li key={row.position ?? row.editions[0]?.edition.id} className={cn('flex', isLong ? 'flex-col' : 'gap-3')}>
+                <li key={row.position ?? row.editions[0]?.edition.id} className={cn('flex flex-wrap', isLong ? 'flex-col' : 'gap-x-3')}>
+                  {isFirstUnnumbered ? <p className='w-full pt-4 text-sm font-medium text-muted-foreground'>{t('unnumbered')}</p> : null}
                   <p className={cn('pt-4 text-base font-semibold wrap-anywhere', isLong ? '-mb-1' : 'tabular w-9 shrink-0 sm:w-16')}>
                     <span className='sr-only'>{position ? t('position', { position }) : t('noPosition')}</span>
                     <span aria-hidden>{position}</span>

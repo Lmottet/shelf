@@ -8,10 +8,12 @@ import type { Edition } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Cover } from '@/components/ui/cover';
 import { useAddItem, useOwnItems } from '@/domain/library-item/queries';
 
+import { useHeard } from './heard';
 import { RowActions } from './RowActions';
 import { useYours } from './yours';
 import { YoursBadge } from './YoursBadge';
@@ -28,12 +30,14 @@ function YourPlace({ edition, describedBy, markId }: Readonly<{ edition: Edition
   const items = useOwnItems();
   const mark = useYours()(edition.id);
   const add = useAddItem();
+  const isHeard = useHeard();
   if (!items.data) return null;
   const item = items.data.find((held) => held.edition.id === edition.id);
   if (mark && item) {
     return (
       <>
         <YoursBadge id={markId} mark={mark} />
+        {item.reading_status === 'not_started' && isHeard(edition) ? <Badge>{t('entry.heard')}</Badge> : null}
         <RowActions key={item.id} item={item} linkId={rowLinkId(edition.id)} />
       </>
     );

@@ -38,6 +38,8 @@ export interface Edition {
   /** @nullable */
   fetched_at?: string | null;
   format: Format;
+  /** Brought in from an Audible export, which is not typing it in. */
+  from_audible: boolean;
   id: string;
   /** Typed in by a User rather than supplied by a provider. */
   is_manual: boolean;

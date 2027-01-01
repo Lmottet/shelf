@@ -13,7 +13,8 @@
     "minutes": "{{minutes}} min",
     "percent": "{{percent}} %",
     "finishedOn": "Terminé le {{date}}",
-    "theirRating": "Sa note : {{rating}} sur 5"
+    "theirRating": "Sa note : {{rating}} sur 5",
+    "heard": "Écouté en audio"
   },
   "actions": {
     "start": "Commencer",

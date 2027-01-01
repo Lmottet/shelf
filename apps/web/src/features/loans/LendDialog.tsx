@@ -85,7 +85,7 @@ function LendSteps({ onDone }: Readonly<{ onDone: () => void }>) {
 
   const content = (held: NonNullable<typeof items.data>) => {
     const books = held
-      .filter((item) => item.ownership === 'owned' && !item.lent)
+      .filter((item) => item.ownership === 'owned' && !item.lent && item.edition.format !== 'audio')
       .toSorted((a, b) => a.edition.title.localeCompare(b.edition.title, language));
     const picked = books.find((item) => item.id === pickedId);
 

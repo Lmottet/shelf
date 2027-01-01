@@ -12,6 +12,7 @@ import type { Spoilers } from '@/components/base/spoilers';
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 import { authorNames } from '@/domain/edition/author-names';
+import { useHeard } from '@/features/library-item/heard';
 import { Rating } from '@/features/library-item/Rating';
 import { readingPosition } from '@/features/library-item/wording';
 import { useLanguage } from '@/libs/i18n';
@@ -32,7 +33,7 @@ function SeriesLinks({ series }: Readonly<{ series: Edition['series'] }>) {
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='max-w-full rounded-sm text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 focus-ring hover:text-foreground pointer-coarse:py-2'
+      className='max-w-full rounded-sm py-0.5 text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 focus-ring hover:text-foreground pointer-coarse:py-2'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
@@ -42,11 +43,14 @@ function SeriesLinks({ series }: Readonly<{ series: Edition['series'] }>) {
 /** The pills and stars of a book: its status, your rating, who has it. */
 function Marks({ item, isRatingShown, isGot, isTheirs }: Readonly<{ item: ShelfItem; isRatingShown: boolean; isGot: boolean; isTheirs: boolean }>) {
   const { t } = useTranslation(['libraryItem', 'domain']);
+  const isHeardElsewhere = useHeard();
   const { reading_status: status, lent: isLent, ownership } = item;
   const rating = isRatingShown ? item.rating : null;
   const isBorrowed = ownership === 'borrowed';
   const isStarted = status !== 'not_started';
-  if (![isStarted, Boolean(rating), isLent, isBorrowed, isGot].some(Boolean)) return null;
+  // Yours only: a member's books say what the member did.
+  const isHeard = !isTheirs && !isStarted && isHeardElsewhere(item.edition);
+  if (![isStarted, isHeard, Boolean(rating), isLent, isBorrowed, isGot].some(Boolean)) return null;
   return (
     <div className='flex flex-wrap items-center gap-1.5'>
       {isStarted ? (
@@ -54,6 +58,7 @@ function Marks({ item, isRatingShown, isGot, isTheirs }: Readonly<{ item: ShelfI
           {t(readingStatusLabelKey(status))}
         </Badge>
       ) : null}
+      {isHeard ? <Badge className={pill}>{t('entry.heard')}</Badge> : null}
       {rating ? <Rating rating={rating} isTheirs={isTheirs} /> : null}
       {isLent ? <Badge className={pill}>{t('entry.lent')}</Badge> : null}
       {isBorrowed ? <Badge className={pill}>{t('entry.borrowed')}</Badge> : null}
@@ -128,7 +133,7 @@ export function BookEntry({
             params={{ editionId: edition.id }}
             search={search}
             onClick={onOpen}
-            className='block rounded-sm focus-ring hover:underline'
+            className='block rounded-sm focus-ring hover:underline pointer-coarse:py-2'
           >
             {edition.title}
           </Link>
@@ -142,7 +147,7 @@ export function BookEntry({
                   <Link
                     to='/authors/$authorId'
                     params={{ authorId: author.id }}
-                    className='rounded-sm focus-ring hover:underline pointer-coarse:py-1.5'
+                    className='rounded-sm py-0.5 focus-ring hover:underline pointer-coarse:py-1.5'
                   >
                     {author.name}
                   </Link>

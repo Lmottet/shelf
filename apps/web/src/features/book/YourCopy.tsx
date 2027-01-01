@@ -7,6 +7,7 @@ import { Loading } from '@/components/feedback/Loading';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { isLenderUnknown } from '@/domain/library-item/take';
 import { AddButtons } from '@/features/library-item/AddButtons';
+import { useHeard } from '@/features/library-item/heard';
 import { useTakeBook } from '@/features/library-item/use-take-book';
 
 import { LoanHistory, Ownership } from './Loans';
@@ -23,11 +24,14 @@ interface Asking {
 }
 
 function Copy({ item, isAsking, onAsk }: Readonly<{ item: OwnLibraryItem } & Asking>) {
+  const { t } = useTranslation('libraryItem');
+  const isHeard = useHeard();
   // Nothing to say of a book you own and have at home: lending it is in "Actions".
   const isAtHome = item.ownership === 'owned' && !item.lent;
   return (
     <div className='flex flex-col gap-5'>
       <div className='flex flex-col gap-3'>
+        {item.reading_status === 'not_started' && isHeard(item.edition) ? <p className='text-sm'>{t('entry.heard')}</p> : null}
         <Status item={item} />
         {isAtHome ? null : <Ownership item={item} isAsking={isAsking} onAsk={onAsk} />}
       </div>
@@ -62,6 +66,7 @@ export function YourCopy({ edition, isAsking, onAsk }: Readonly<{ edition: Editi
         <AddButtons
           title={edition.title}
           isBusy={take.isBusy}
+          isLendable={edition.format !== 'audio'}
           onPick={(how) => {
             take.add(edition, how);
           }}

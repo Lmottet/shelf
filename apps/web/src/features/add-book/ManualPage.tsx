@@ -133,6 +133,7 @@ export function ManualPage() {
             <Choices
               editionId={picked.id}
               title={picked.title}
+              isLendable={picked.format !== 'audio'}
               isBusy={book.isBusy}
               error={book.error}
               onPick={(how) => {
@@ -204,7 +205,14 @@ export function ManualPage() {
               </Field>
               <OptionalFields control={control} format={format} />
               <div className='flex flex-col items-center gap-3 sm:items-start'>
-                <AddButtons title={title.trim()} isBusy={isBusy} isFirstSubmit lead={lead} onPick={(how) => void save(how)()} />
+                <AddButtons
+                  title={title.trim()}
+                  isBusy={isBusy}
+                  isFirstSubmit
+                  lead={lead}
+                  isLendable={format !== 'audio'}
+                  onPick={(how) => void save(how)()}
+                />
                 {!isTaken && create.error ? <ErrorAlert>{t(errorMessageKey(create.error))}</ErrorAlert> : null}
                 {isTaken ? <ErrorAlert>{t('manual.taken')}</ErrorAlert> : null}
                 {find.error ? <ErrorAlert>{t(errorMessageKey(find.error))}</ErrorAlert> : null}

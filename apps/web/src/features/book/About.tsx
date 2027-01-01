@@ -58,7 +58,7 @@ export function Identity({ edition }: Readonly<{ edition: Edition }>) {
         })}
       </div>
       <p className='tabular text-sm wrap-anywhere text-muted-foreground'>{facts.join(' · ')}</p>
-      {edition.is_manual ? <p className='text-sm text-muted-foreground'>{t('byHand')}</p> : null}
+      {edition.is_manual && !edition.from_audible ? <p className='text-sm text-muted-foreground'>{t('byHand')}</p> : null}
       {edition.bnf_retrieved_on ? <p className='text-sm text-muted-foreground'>{t('bnf', { date: day(edition.bnf_retrieved_on) })}</p> : null}
     </div>
   );
