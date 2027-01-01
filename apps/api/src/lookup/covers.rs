@@ -41,25 +41,29 @@ impl IsbnLookup {
         .fetch_optional(&self.db)
         .await?
         .ok_or(ApiError::NotFound)?;
-        if wanted.is_wanted {
+        // Searched for before the transaction: no connection is held while a provider answers.
+        let cover = if wanted.is_wanted {
             self.per_user_covers.check(&user.to_string())?;
-            if let Some(cover) = self
-                .cover_of(id.get(), &wanted.title, &wanted.authors)
+            self.cover_of(id.get(), &wanted.title, &wanted.authors)
                 .await?
-            {
-                sqlx::query!(
-                    "UPDATE editions SET cover_url = $2, updated_at = $3
-                     WHERE id = $1 AND cover_url IS NULL AND NOT admin_locked",
-                    id.get(),
-                    cover as CoverUrl,
-                    self.clock.now(),
-                )
-                .execute(&self.db)
-                .await?;
-            }
+        } else {
+            None
+        };
+        let mut tx = self.db.begin().await?;
+        if let Some(cover) = cover {
+            sqlx::query!(
+                "UPDATE editions SET cover_url = $2, updated_at = $3
+                 WHERE id = $1 AND cover_url IS NULL AND NOT admin_locked",
+                id.get(),
+                cover as CoverUrl,
+                self.clock.now(),
+            )
+            .execute(&mut *tx)
+            .await?;
         }
-        let mut conn = self.db.acquire().await?;
-        stored(&mut conn, id).await
+        let edition = stored(&mut tx, id).await?;
+        tx.commit().await?;
+        Ok(edition)
     }
 
     async fn cover_of(
