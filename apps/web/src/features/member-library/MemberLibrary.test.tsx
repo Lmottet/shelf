@@ -125,9 +125,9 @@ describe('a member’s Library', () => {
     server.use(viewHandler(aLibraryView('Ada', [], { is_own: true })));
     const { router } = renderApp(`${address}/wishlist`, en);
 
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/library/wishlist');
-    });
+    // The page it lands on, not only its address: a page still loading would outlive the test.
+    expect(await screen.findByRole('heading', { level: 1, name: 'My library' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/library/wishlist');
   });
 
   it('says a Library that does not exist is not found', async () => {
