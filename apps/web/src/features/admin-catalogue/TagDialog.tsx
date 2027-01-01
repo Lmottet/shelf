@@ -139,7 +139,6 @@ export function TagDialog({ isOpen, title, onClose, returnFocus, children }: Rea
       }}
     >
       <DialogContent
-        className='max-h-[calc(100dvh-2rem)] overflow-y-auto'
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           returnFocus();

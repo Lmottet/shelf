@@ -156,7 +156,7 @@ export function LendDialog({ isOpen, onClose }: Readonly<{ isOpen: boolean; onCl
       }}
     >
       <DialogContent
-        className='max-h-[calc(100svh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto'
+        className='grid-cols-[minmax(0,1fr)]'
         onCloseAutoFocus={(event) => {
           // The button that opened it may be the empty state's, gone once something is lent.
           event.preventDefault();

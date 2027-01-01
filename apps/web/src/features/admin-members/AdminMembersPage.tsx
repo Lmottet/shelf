@@ -75,7 +75,6 @@ export function AdminMembersPage() {
         }}
       >
         <DialogContent
-          className='max-h-[calc(100dvh-2rem)] overflow-y-auto'
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             returnFocus();
