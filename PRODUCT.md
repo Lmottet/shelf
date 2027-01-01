@@ -12,7 +12,7 @@ A book club or reading group of about 10–50 people, each invited by an Admin. 
 
 ## Product Purpose
 
-Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, so they rarely type metadata by hand. Every member sees every Library (all but its reading times), so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
+Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, or bring an Audible library in from its data export, so they rarely type metadata by hand. Every member sees every Library (all but its reading times), so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
 
 ## Positioning
 

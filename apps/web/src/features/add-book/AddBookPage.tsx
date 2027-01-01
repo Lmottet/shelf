@@ -183,6 +183,12 @@ export function AddBookPage() {
           >
             {t('noIsbn')}
           </Link>
+          <Link
+            to='/library/add/audible'
+            className='rounded-sm py-2 touch-link text-sm font-medium text-primary underline underline-offset-4 focus-ring'
+          >
+            {t('audible')}
+          </Link>
         </div>
       </div>
       {isScanning ? (

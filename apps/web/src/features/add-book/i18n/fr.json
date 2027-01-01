@@ -54,6 +54,7 @@
   },
   "isbnWhere": "Le code sous le code-barres, au dos du livre.",
   "noIsbn": "Pas d’ISBN ? Chercher par titre",
+  "audible": "Tu écoutes sur Audible ? Importe tes livres",
   "scan": {
     "button": "Scanner",
     "title": "Scanner un livre",

@@ -48,6 +48,7 @@ import { Route as AuthenticatedFrameLibraryTabsLoansRouteImport } from './routes
 import { Route as AuthenticatedFrameLibraryTabsQuotesRouteImport } from './routes/_authenticated/_frame/library/_tabs/quotes'
 import { Route as AuthenticatedFrameLibraryTabsWishlistRouteImport } from './routes/_authenticated/_frame/library/_tabs/wishlist'
 import { Route as AuthenticatedFrameLibraryAddIndexRouteImport } from './routes/_authenticated/_frame/library/add/index'
+import { Route as AuthenticatedFrameLibraryAddAudibleRouteImport } from './routes/_authenticated/_frame/library/add/audible'
 import { Route as AuthenticatedFrameLibraryAddManualRouteImport } from './routes/_authenticated/_frame/library/add/manual'
 import { Route as AuthenticatedFrameAdminCatalogueTabsAuthorsRouteImport } from './routes/_authenticated/_frame/admin/catalogue/_tabs/authors'
 import { Route as AuthenticatedFrameAdminCatalogueTabsBooksRouteImport } from './routes/_authenticated/_frame/admin/catalogue/_tabs/books'
@@ -295,6 +296,12 @@ const AuthenticatedFrameLibraryAddIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedFrameLibraryAddRoute,
   } as any)
+const AuthenticatedFrameLibraryAddAudibleRoute =
+  AuthenticatedFrameLibraryAddAudibleRouteImport.update({
+    id: '/audible',
+    path: '/audible',
+    getParentRoute: () => AuthenticatedFrameLibraryAddRoute,
+  } as any)
 const AuthenticatedFrameLibraryAddManualRoute =
   AuthenticatedFrameLibraryAddManualRouteImport.update({
     id: '/manual',
@@ -471,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/library/loans': typeof AuthenticatedFrameLibraryTabsLoansRoute
   '/library/quotes': typeof AuthenticatedFrameLibraryTabsQuotesRoute
   '/library/wishlist': typeof AuthenticatedFrameLibraryTabsWishlistRoute
+  '/library/add/audible': typeof AuthenticatedFrameLibraryAddAudibleRoute
   '/library/add/manual': typeof AuthenticatedFrameLibraryAddManualRoute
   '/admin/blog/': typeof AuthenticatedFrameAdminBlogIndexRoute
   '/admin/catalogue/': typeof AuthenticatedFrameAdminCatalogueIndexRoute
@@ -529,6 +537,7 @@ export interface FileRoutesByTo {
   '/library/loans': typeof AuthenticatedFrameLibraryTabsLoansRoute
   '/library/quotes': typeof AuthenticatedFrameLibraryTabsQuotesRoute
   '/library/wishlist': typeof AuthenticatedFrameLibraryTabsWishlistRoute
+  '/library/add/audible': typeof AuthenticatedFrameLibraryAddAudibleRoute
   '/library/add/manual': typeof AuthenticatedFrameLibraryAddManualRoute
   '/admin/blog': typeof AuthenticatedFrameAdminBlogIndexRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
@@ -594,6 +603,7 @@ export interface FileRoutesById {
   '/_authenticated/_frame/library/_tabs/loans': typeof AuthenticatedFrameLibraryTabsLoansRoute
   '/_authenticated/_frame/library/_tabs/quotes': typeof AuthenticatedFrameLibraryTabsQuotesRoute
   '/_authenticated/_frame/library/_tabs/wishlist': typeof AuthenticatedFrameLibraryTabsWishlistRoute
+  '/_authenticated/_frame/library/add/audible': typeof AuthenticatedFrameLibraryAddAudibleRoute
   '/_authenticated/_frame/library/add/manual': typeof AuthenticatedFrameLibraryAddManualRoute
   '/_authenticated/_frame/admin/blog/': typeof AuthenticatedFrameAdminBlogIndexRoute
   '/_authenticated/_frame/admin/catalogue/': typeof AuthenticatedFrameAdminCatalogueIndexRoute
@@ -659,6 +669,7 @@ export interface FileRouteTypes {
     | '/library/loans'
     | '/library/quotes'
     | '/library/wishlist'
+    | '/library/add/audible'
     | '/library/add/manual'
     | '/admin/blog/'
     | '/admin/catalogue/'
@@ -717,6 +728,7 @@ export interface FileRouteTypes {
     | '/library/loans'
     | '/library/quotes'
     | '/library/wishlist'
+    | '/library/add/audible'
     | '/library/add/manual'
     | '/admin/blog'
     | '/admin/discord'
@@ -781,6 +793,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame/library/_tabs/loans'
     | '/_authenticated/_frame/library/_tabs/quotes'
     | '/_authenticated/_frame/library/_tabs/wishlist'
+    | '/_authenticated/_frame/library/add/audible'
     | '/_authenticated/_frame/library/add/manual'
     | '/_authenticated/_frame/admin/blog/'
     | '/_authenticated/_frame/admin/catalogue/'
@@ -1095,6 +1108,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/library/add/'
       preLoaderRoute: typeof AuthenticatedFrameLibraryAddIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameLibraryAddRoute
+    }
+    '/_authenticated/_frame/library/add/audible': {
+      id: '/_authenticated/_frame/library/add/audible'
+      path: '/audible'
+      fullPath: '/library/add/audible'
+      preLoaderRoute: typeof AuthenticatedFrameLibraryAddAudibleRouteImport
       parentRoute: typeof AuthenticatedFrameLibraryAddRoute
     }
     '/_authenticated/_frame/library/add/manual': {
@@ -1450,12 +1470,15 @@ const AuthenticatedFrameLibraryTabsRouteWithChildren =
   )
 
 interface AuthenticatedFrameLibraryAddRouteChildren {
+  AuthenticatedFrameLibraryAddAudibleRoute: typeof AuthenticatedFrameLibraryAddAudibleRoute
   AuthenticatedFrameLibraryAddManualRoute: typeof AuthenticatedFrameLibraryAddManualRoute
   AuthenticatedFrameLibraryAddIndexRoute: typeof AuthenticatedFrameLibraryAddIndexRoute
 }
 
 const AuthenticatedFrameLibraryAddRouteChildren: AuthenticatedFrameLibraryAddRouteChildren =
   {
+    AuthenticatedFrameLibraryAddAudibleRoute:
+      AuthenticatedFrameLibraryAddAudibleRoute,
     AuthenticatedFrameLibraryAddManualRoute:
       AuthenticatedFrameLibraryAddManualRoute,
     AuthenticatedFrameLibraryAddIndexRoute:
