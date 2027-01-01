@@ -7,7 +7,7 @@ import { groupBy } from '@/utils/group';
 
 import { parseCsv } from './csv';
 import { listening } from './dates';
-import { seriesOf } from './series';
+import { seriesOf, withoutNumber } from './series';
 import { readFromZip } from './zip';
 
 const LIBRARY = 'Library.csv';
@@ -61,10 +61,11 @@ const placeKey = ({ name, position }: { name: string; position: string }) => `${
 function withoutClashes(books: AudibleBook[]): AudibleBook[] {
   const places = books.flatMap((book) => book.series).filter((place) => place.position);
   const taken = groupBy(places, placeKey);
-  return books.map((book) => ({
-    ...book,
-    series: book.series.map((place) => ((taken.get(placeKey(place))?.length ?? 0) > 1 ? { ...place, position: '' } : place)),
-  }));
+  return books.map((book) => {
+    const series = book.series.map((place) => ((taken.get(placeKey(place))?.length ?? 0) > 1 ? { ...place, position: '' } : place));
+    // Only a number that is kept may leave the title.
+    return { ...book, title: withoutNumber(book.title, series), series };
+  });
 }
 
 function parsed(text: string) {

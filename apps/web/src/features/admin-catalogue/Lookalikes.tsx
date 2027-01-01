@@ -2,18 +2,20 @@ import { useId, type ReactNode } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import type { Lookalike } from '@shelf/contract/model';
+import type { Counted } from '@shelf/contract/model';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { useAuthorLookalikes } from '@/domain/author/queries';
 import { useSeriesLookalikes } from '@/domain/series/queries';
 
+import { WithCount } from './WithCount';
+
 interface ListProps {
   /** What a name is, inside its list item. */
-  children: (one: Lookalike) => ReactNode;
+  children: (one: Counted) => ReactNode;
 }
 
-function Groups({ groups, children }: Readonly<ListProps & { groups: readonly Lookalike[][] }>) {
+function Groups({ groups, children }: Readonly<ListProps & { groups: readonly Counted[][] }>) {
   const { t } = useTranslation('adminCatalogue');
   const headingId = useId();
   if (groups.length === 0) return null;
@@ -28,9 +30,8 @@ function Groups({ groups, children }: Readonly<ListProps & { groups: readonly Lo
           <li key={group[0]?.id}>
             <ul className='py-1'>
               {group.map((one) => (
-                <li key={one.id} className='flex items-baseline justify-between gap-3'>
-                  {children(one)}
-                  <span className='tabular shrink-0 text-sm text-muted-foreground'>{t('lookalikes.books', { count: one.books })}</span>
+                <li key={one.id}>
+                  <WithCount books={one.books}>{children(one)}</WithCount>
                 </li>
               ))}
             </ul>

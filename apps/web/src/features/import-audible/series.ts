@@ -39,6 +39,16 @@ function isOfSubSeries(before: string, name: string) {
   return at !== -1 && /(:| - )\s*\p{L}/u.test(before.slice(at + plain(name).length));
 }
 
+// "(Inheritance, Book 2)" or ", Book 2" closing a title.
+const CLOSING = /(?: \([^()]{0,100}\bbook (\d{1,4})\)|, book (\d{1,4}))$/i;
+
+/** The title without the number that one of its Series already says. */
+export function withoutNumber(title: string, places: readonly SeriesPlace[]) {
+  const match = CLOSING.exec(title);
+  const number = match?.[1] ?? match?.[2];
+  return match && places.some((place) => place.position === number) ? title.slice(0, match.index) : title;
+}
+
 /** The Series of a book, the number in its subtitle or title given to the one it is of. */
 export function seriesOf(written: string, subtitle: string, title: string): SeriesPlace[] {
   const all = names(written);

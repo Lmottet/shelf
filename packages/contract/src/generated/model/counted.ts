@@ -6,9 +6,10 @@
  */
 
 /**
- * An Author or a Series whose name reads like another's.
+ * An Author or a Series as a search for one answers it: the count tells apart
+ * two names that read alike.
  */
-export interface Lookalike {
+export interface Counted {
   /** The Editions under it. */
   books: number;
   id: string;

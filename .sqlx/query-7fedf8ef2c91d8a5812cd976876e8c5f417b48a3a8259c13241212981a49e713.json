@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name FROM series WHERE strpos(match_key, $1) > 0\n                    ORDER BY starts_with(match_key, $1) DESC, match_key, name, id\n                    LIMIT 20",
+  "query": "SELECT id, name, (SELECT count(*) FROM edition_series l WHERE l.series_id = t.id)::int AS \"books!\" FROM series t WHERE strpos(match_key, $1) > 0\n                    ORDER BY starts_with(match_key, $1) DESC, match_key, name, id\n                    LIMIT 20",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,12 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "books!",
+        "type_info": "Int4",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -33,8 +39,9 @@
     },
     "nullable": [
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "eb13fb320873668cd07add47c04a236c0d9e42a50e7ed856607ee90fe428d0ae"
+  "hash": "7fedf8ef2c91d8a5812cd976876e8c5f417b48a3a8259c13241212981a49e713"
 }

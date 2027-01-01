@@ -230,7 +230,10 @@ async fn typing_a_name_suggests_series_prefix_matches_first(pool: PgPool) {
     assert_eq!(suggested_names(&u, "series", "  ZÓ ").await, zo);
     assert_eq!(suggested_names(&u, "series", "%").await, json!([]));
     let (_, found) = api(&u.app, "GET", "/series?q=zola", Some(&u.bob), None).await;
-    assert_eq!(found, json!([{ "id": zola, "name": "Émile Zola" }]));
+    assert_eq!(
+        found,
+        json!([{ "id": zola, "name": "Émile Zola", "books": 0 }])
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

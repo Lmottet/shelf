@@ -8,9 +8,10 @@ use sqlx::PgPool;
 
 use crate::error::ApiError;
 
-/// An Author or a Series whose name reads like another's.
+/// An Author or a Series as a search for one answers it: the count tells apart
+/// two names that read alike.
 #[derive(serde::Serialize, utoipa::ToSchema)]
-pub(crate) struct Lookalike {
+pub(crate) struct Counted {
     pub(crate) id: uuid::Uuid,
     pub(crate) name: String,
     /// The Editions under it.
@@ -18,8 +19,8 @@ pub(crate) struct Lookalike {
 }
 
 /// The rows of each key, which come in key order, as one group each.
-pub(crate) fn grouped(rows: impl IntoIterator<Item = (String, Lookalike)>) -> Vec<Vec<Lookalike>> {
-    let mut groups: Vec<Vec<Lookalike>> = Vec::new();
+pub(crate) fn grouped(rows: impl IntoIterator<Item = (String, Counted)>) -> Vec<Vec<Counted>> {
+    let mut groups: Vec<Vec<Counted>> = Vec::new();
     let mut last = None;
     for (key, one) in rows {
         match groups.last_mut() {
@@ -93,12 +94,16 @@ pub(crate) async fn among(
 /// `$table`, which has a `match_key` column. `strpos`, so `%` and `_` are only
 /// themselves.
 macro_rules! suggestions {
-    ($out:ident, $table:tt, $key:expr) => {
+    ($out:ident, $table:tt, $links:tt, $column:tt, $key:expr) => {
         sqlx::query_as!(
             $out,
-            "SELECT id, name FROM "
+            r#"SELECT id, name, (SELECT count(*) FROM "#
+                + $links
+                + " l WHERE l."
+                + $column
+                + r#" = t.id)::int AS "books!" FROM "#
                 + $table
-                + " WHERE strpos(match_key, $1) > 0
+                + " t WHERE strpos(match_key, $1) > 0
                     ORDER BY starts_with(match_key, $1) DESC, match_key, name, id
                     LIMIT 20",
             $key

@@ -27,6 +27,18 @@ describe('reading an Audible export', () => {
     expect(books[0]).toMatchObject({ authors: ['Mira Vale'], duration_minutes: 700, language: 'eng' });
   });
 
+  it('takes out of a title the number its Series already says', async () => {
+    const series = 'asin:B1,title:Nights';
+    const books = await read([
+      { ASIN: 'B000000001', Title: 'Dusk (Nights, Book 1)', 'Book Series Info': series },
+      { ASIN: 'B000000002', Title: 'Midnight, Book 2', 'Book Series Info': series },
+      // No Series would say it.
+      { ASIN: 'B000000003', Title: 'Dawn, Book 3' },
+    ]);
+
+    expect(books.map((book) => book.title)).toEqual(['Dusk', 'Midnight', 'Dawn, Book 3']);
+  });
+
   it('proposes a Series position only when sure of it', async () => {
     const info = 'asin:B1,title:The Lantern Cycle,asin:B2,title:Lantern, Tides';
     const books = await read([

@@ -1687,7 +1687,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/AuthorRef"
+                    "$ref": "#/components/schemas/Counted"
                   }
                 }
               }
@@ -1782,7 +1782,7 @@
                   "items": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Lookalike"
+                      "$ref": "#/components/schemas/Counted"
                     }
                   }
                 }
@@ -17684,7 +17684,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Series"
+                    "$ref": "#/components/schemas/Counted"
                   }
                 }
               }
@@ -17907,7 +17907,7 @@
                   "items": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Lookalike"
+                      "$ref": "#/components/schemas/Counted"
                     }
                   }
                 }
@@ -21786,6 +21786,29 @@
         },
         "additionalProperties": false
       },
+      "Counted": {
+        "type": "object",
+        "description": "An Author or a Series as a search for one answers it: the count tells apart\ntwo names that read alike.",
+        "required": [
+          "id",
+          "name",
+          "books"
+        ],
+        "properties": {
+          "books": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The Editions under it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "CreateManualEdition": {
         "type": "object",
         "description": "A manual Edition.",
@@ -22880,29 +22903,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          }
-        }
-      },
-      "Lookalike": {
-        "type": "object",
-        "description": "An Author or a Series whose name reads like another's.",
-        "required": [
-          "id",
-          "name",
-          "books"
-        ],
-        "properties": {
-          "books": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The Editions under it."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
           }
         }
       },

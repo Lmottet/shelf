@@ -32,6 +32,7 @@ import type {
   ConfirmRequest,
   ConfirmedBlogImage,
   CorrectEdition,
+  Counted,
   CreateManualEdition,
   DiscordLink,
   Edition,
@@ -57,7 +58,6 @@ import type {
   ListLibraryFinishedReadingsParams,
   ListOwnFinishedReadingsParams,
   ListedTag,
-  Lookalike,
   LookupRequest,
   LookupResult,
   Me,
@@ -1259,7 +1259,7 @@ export const logoutAll = async ( options?: Parameters<typeof kyFetch>[1]): Promi
 
 
 export type searchAuthorsResponse200 = {
-  data: AuthorRef[]
+  data: Counted[]
   status: 200
 }
 
@@ -1337,7 +1337,7 @@ export const searchAuthors = async (params: SearchAuthorsParams, options?: Param
 
 
 export type listLookalikeAuthorsResponse200 = {
-  data: Lookalike[][]
+  data: Counted[][]
   status: 200
 }
 
@@ -11843,7 +11843,7 @@ export const cancelMeeting = async (id: string, options?: Parameters<typeof kyFe
 
 
 export type searchSeriesResponse200 = {
-  data: Series[]
+  data: Counted[]
   status: 200
 }
 
@@ -12003,7 +12003,7 @@ export const createSeries = async (seriesName: SeriesName, options?: Parameters<
 
 
 export type listLookalikeSeriesResponse200 = {
-  data: Lookalike[][]
+  data: Counted[][]
   status: 200
 }
 

@@ -156,8 +156,8 @@
   },
   "lookalikes": {
     "title": "Doublons possibles",
-    "hint": "Des noms écrits presque pareil. Ouvres-en un pour le fusionner avec l’autre.",
-    "books_one": "{{count}} livre",
-    "books_other": "{{count}} livres"
-  }
+    "hint": "Des noms écrits presque pareil. Ouvres-en un pour le fusionner avec l’autre."
+  },
+  "books_count_one": "{{count}} livre",
+  "books_count_other": "{{count}} livres"
 }

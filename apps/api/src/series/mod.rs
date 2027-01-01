@@ -19,7 +19,7 @@ use crate::{
     meetings,
     state::AppState,
     text::Name,
-    typeahead::{self, Lookalike},
+    typeahead::{self, Counted},
 };
 
 use memberships::{Label, Place, Position};
@@ -83,7 +83,7 @@ pub(crate) async fn create(
     tag = "series",
     params(("q" = String, Query, description = "What the User has typed of a name")),
     responses(
-        (status = 200, description = "The suggested Series", body = Vec<Series>),
+        (status = 200, description = "The suggested Series", body = Vec<Counted>),
         (status = 422, description = "`q` is blank", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -91,9 +91,9 @@ pub(crate) async fn search(
     _user: AuthUser,
     State(state): State<AppState>,
     Query(typed): Query<typeahead::Typed>,
-) -> Result<Json<Vec<Series>>, ApiError> {
+) -> Result<Json<Vec<Counted>>, ApiError> {
     let key = typeahead::key(&state.db, &typed).await?;
-    let found = typeahead::suggestions!(Series, "series", key)
+    let found = typeahead::suggestions!(Counted, "series", "edition_series", "series_id", key)
         .fetch_all(&state.db)
         .await?;
     Ok(Json(found))
@@ -110,13 +110,13 @@ pub(crate) async fn search(
     path = "/series/lookalikes",
     tag = "series",
     responses(
-        (status = 200, description = "The groups, by name", body = Vec<Vec<Lookalike>>),
+        (status = 200, description = "The groups, by name", body = Vec<Vec<Counted>>),
     )
 )]
 pub(crate) async fn lookalikes(
     _admin: AdminUser,
     State(state): State<AppState>,
-) -> Result<Json<Vec<Vec<Lookalike>>>, ApiError> {
+) -> Result<Json<Vec<Vec<Counted>>>, ApiError> {
     let rows = sqlx::query!(
         r#"WITH keyed AS (
              SELECT id, name,
@@ -132,7 +132,7 @@ pub(crate) async fn lookalikes(
     .fetch_all(&state.db)
     .await?;
     Ok(Json(typeahead::grouped(rows.into_iter().map(|row| {
-        let one = Lookalike {
+        let one = Counted {
             id: row.id,
             name: row.name,
             books: row.books,
