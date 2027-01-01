@@ -8,6 +8,29 @@ use sqlx::PgPool;
 
 use crate::error::ApiError;
 
+/// An Author or a Series whose name reads like another's.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(crate) struct Lookalike {
+    pub(crate) id: uuid::Uuid,
+    pub(crate) name: String,
+    /// The Editions under it.
+    pub(crate) books: i32,
+}
+
+/// The rows of each key, which come in key order, as one group each.
+pub(crate) fn grouped(rows: impl IntoIterator<Item = (String, Lookalike)>) -> Vec<Vec<Lookalike>> {
+    let mut groups: Vec<Vec<Lookalike>> = Vec::new();
+    let mut last = None;
+    for (key, one) in rows {
+        match groups.last_mut() {
+            Some(group) if last.as_deref() == Some(key.as_str()) => group.push(one),
+            _ => groups.push(vec![one]),
+        }
+        last = Some(key);
+    }
+    groups
+}
+
 /// `?q=`, what the User has typed so far.
 #[derive(Deserialize)]
 pub(crate) struct Typed {

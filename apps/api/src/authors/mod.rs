@@ -17,7 +17,7 @@ use crate::{
     ids::AuthorId,
     state::AppState,
     text::Name,
-    typeahead,
+    typeahead::{self, Lookalike},
 };
 
 // ---- Reads -------------------------------------------------------------------
@@ -48,6 +48,46 @@ pub(crate) async fn search(
         .fetch_all(&state.db)
         .await?;
     Ok(Json(found))
+}
+
+/// List likely duplicate Authors.
+///
+/// Those whose names differ only by case, accents, spaces and full stops, as
+/// "J.K." and "J. K." do, each group by itself. Nothing is changed: an Admin
+/// merges the ones that are the same person.
+#[utoipa::path(
+    get,
+    operation_id = "list_lookalike_authors",
+    path = "/authors/lookalikes",
+    tag = "authors",
+    responses(
+        (status = 200, description = "The groups, by name", body = Vec<Vec<Lookalike>>),
+    )
+)]
+pub(crate) async fn lookalikes(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<Vec<Lookalike>>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"WITH keyed AS (
+             SELECT id, name, regexp_replace(match_key, '[ .]', '', 'g') AS key FROM authors
+           )
+           SELECT k.key AS "key!", k.id, k.name,
+                  (SELECT count(*) FROM edition_authors ea WHERE ea.author_id = k.id)::int AS "books!"
+           FROM keyed k
+           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)
+           ORDER BY k.key, k.name, k.id"#
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(typeahead::grouped(rows.into_iter().map(|row| {
+        let one = Lookalike {
+            id: row.id,
+            name: row.name,
+            books: row.books,
+        };
+        (row.key, one)
+    }))))
 }
 
 /// An Author and their Editions.

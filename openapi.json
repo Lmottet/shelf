@@ -1764,6 +1764,92 @@
         ]
       }
     },
+    "/authors/lookalikes": {
+      "get": {
+        "tags": [
+          "authors"
+        ],
+        "summary": "List likely duplicate Authors.",
+        "description": "Those whose names differ only by case, accents, spaces and full stops, as\n\"J.K.\" and \"J. K.\" do, each group by itself. Nothing is changed: an Admin\nmerges the ones that are the same person.",
+        "operationId": "list_lookalike_authors",
+        "responses": {
+          "200": {
+            "description": "The groups, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Lookalike"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/authors/{id}": {
       "get": {
         "tags": [
@@ -17803,6 +17889,92 @@
         ]
       }
     },
+    "/series/lookalikes": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "List likely duplicate Series.",
+        "description": "Those whose names differ only by case, accents, spaces, a leading \"The\" and\na closing \"Trilogy\", \"Series\" or \"Saga\", each group by itself. Nothing is\nchanged: an Admin merges the ones that are the same.",
+        "operationId": "list_lookalike_series",
+        "responses": {
+          "200": {
+            "description": "The groups, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Lookalike"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/series/{id}": {
       "get": {
         "tags": [
@@ -22708,6 +22880,29 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "Lookalike": {
+        "type": "object",
+        "description": "An Author or a Series whose name reads like another's.",
+        "required": [
+          "id",
+          "name",
+          "books"
+        ],
+        "properties": {
+          "books": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The Editions under it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

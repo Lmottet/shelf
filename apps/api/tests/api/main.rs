@@ -25,6 +25,7 @@ mod libraries;
 mod loans;
 mod lockout;
 mod logs;
+mod lookalikes;
 mod lookup;
 mod meetings;
 mod prod_copy;

@@ -19,7 +19,7 @@ use crate::{
     meetings,
     state::AppState,
     text::Name,
-    typeahead,
+    typeahead::{self, Lookalike},
 };
 
 use memberships::{Label, Place, Position};
@@ -97,6 +97,48 @@ pub(crate) async fn search(
         .fetch_all(&state.db)
         .await?;
     Ok(Json(found))
+}
+
+/// List likely duplicate Series.
+///
+/// Those whose names differ only by case, accents, spaces, a leading "The" and
+/// a closing "Trilogy", "Series" or "Saga", each group by itself. Nothing is
+/// changed: an Admin merges the ones that are the same.
+#[utoipa::path(
+    get,
+    operation_id = "list_lookalike_series",
+    path = "/series/lookalikes",
+    tag = "series",
+    responses(
+        (status = 200, description = "The groups, by name", body = Vec<Vec<Lookalike>>),
+    )
+)]
+pub(crate) async fn lookalikes(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<Vec<Lookalike>>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"WITH keyed AS (
+             SELECT id, name,
+                    regexp_replace(regexp_replace(match_key, '^the ', ''), ' (trilogy|series|saga)$', '') AS key
+             FROM series
+           )
+           SELECT k.key AS "key!", k.id, k.name,
+                  (SELECT count(*) FROM edition_series es WHERE es.series_id = k.id)::int AS "books!"
+           FROM keyed k
+           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)
+           ORDER BY k.key, k.name, k.id"#
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(typeahead::grouped(rows.into_iter().map(|row| {
+        let one = Lookalike {
+            id: row.id,
+            name: row.name,
+            books: row.books,
+        };
+        (row.key, one)
+    }))))
 }
 
 /// Rename a Series.

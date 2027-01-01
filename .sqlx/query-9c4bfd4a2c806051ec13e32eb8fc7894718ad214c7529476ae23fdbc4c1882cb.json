@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH keyed AS (\n             SELECT id, name, regexp_replace(match_key, '[ .]', '', 'g') AS key FROM authors\n           )\n           SELECT k.key AS \"key!\", k.id, k.name,\n                  (SELECT count(*) FROM edition_authors ea WHERE ea.author_id = k.id)::int AS \"books!\"\n           FROM keyed k\n           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)\n           ORDER BY k.key, k.name, k.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "books!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "9c4bfd4a2c806051ec13e32eb8fc7894718ad214c7529476ae23fdbc4c1882cb"
+}

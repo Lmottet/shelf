@@ -240,6 +240,8 @@ pub(crate) fn routes() -> Routes {
         .routes(routes!(clubs::admin::grant, clubs::admin::revoke))
         .routes(routes!(authors::rename, authors::delete))
         .routes(routes!(authors::merge))
+        .routes(routes!(authors::lookalikes))
+        .routes(routes!(series::lookalikes))
         .routes(routes!(blog::admin::list, blog::admin::create))
         .routes(routes!(
             blog::admin::get,

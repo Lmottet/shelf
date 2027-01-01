@@ -88,6 +88,7 @@ export * from './listLibraryFinishedReadingsParams';
 export * from './listOwnFinishedReadingsParams';
 export * from './loanDirection';
 export * from './loanUser';
+export * from './lookalike';
 export * from './lookupRequest';
 export * from './lookupResult';
 export * from './me';
