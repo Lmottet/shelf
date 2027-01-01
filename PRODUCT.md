@@ -8,15 +8,15 @@ adaptive
 
 ## Users
 
-A book club or reading group of about 10–50 people, each invited by an Admin. Members catalogue the books they own and want. They also look at each other's shelves to see what the rest of the group has and is reading. At most two Admins run the site (`GLOSSARY.md`, Admin). Blog readers are the only audience outside the group; they don't sign in.
+About 10–50 people, each invited by an Admin, who meet in Book clubs: there can be several, and a person is in none, one or more. Members catalogue the books they own and want. They also look at each other's shelves to see what the rest of their Circle (everyone in a Book club with them) has and is reading. At most two Admins run the site (`GLOSSARY.md`, Admin). Blog readers are the only audience outside the group; they don't sign in.
 
 ## Product Purpose
 
-Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, or bring an Audible library in from its data export, so they rarely type metadata by hand. Every member sees every Library (all but its reading times), so everyone can see what the others hold and are reading. Success is a group whose shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
+Hexbound gives each member one Library of their real books. A Library holds owned books and a Wishlist, Readings (including re-reads and abandoned attempts), ratings, notes and Tags. Members add a book by scanning or typing its ISBN, or bring an Audible library in from its data export, so they rarely type metadata by hand. A Library is seen (all but its reading times) by its owner's Circle, so people can see what those they read with hold and are reading. Success is Book clubs whose members' shelves are complete and kept up to date with little effort, and who can browse each other's Libraries.
 
 ## Positioning
 
-Hexbound is a closed, invite-only space for one reading group, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to every member, but its reading times, which are its owner's alone. Nobody outside can sign in or browse it, though what a Library command answers in Discord can be read by the channel.
+Hexbound is a closed, invite-only space for a few Book clubs, not a public social network. There are no ads, no public profiles, no feed and no recommendation algorithm. It records the specific Editions people own: a collector's and a standard Edition of the same work are different Editions, and Format (physical, ebook, audio) is tracked. Everything in a Library is visible to its owner's Circle, but its reading times, which are its owner's alone. Nobody outside can sign in or browse it, though what a Library command answers in Discord can be read by the channel.
 
 ## Operating Context
 
@@ -40,10 +40,10 @@ There are no real testimonials, user counts, press or blog content yet. Do not i
 
 ## Product Principles
 
-1. A Library is its member's, and open to the group. Every member sees everything in it.
+1. A Library is its member's, and open to their Circle, which sees everything in it.
 2. Adding a book should be as easy as scanning it. Cataloguing must never feel like data entry.
 3. Record what is actually on the shelf: exact Edition, Format, ownership and every Reading, including abandoned ones.
-4. The product exists for the group, and reading should feel rewarding. Stats, goals and light gamification are welcome when they work for the member: they celebrate reading, they don't pressure it.
+4. The product exists for reading together, and reading should feel rewarding. Stats, goals and light gamification are welcome when they work for the member: they celebrate reading, they don't pressure it.
 5. Be calm and trustworthy: no dark patterns, no engagement bait, no lock-in, and honest states when a lookup or the server is slow.
 
 ## UX Principles
@@ -55,8 +55,8 @@ They apply to both apps, to push notifications and to the Discord bot, which spe
 3. **Celebrate quietly.** Only a finished book, a Badge or a reached Reading goal, and only if it happened today or yesterday. One line in place, shown once, nothing to dismiss. Abandoning a book is neutral.
 4. **Empty invites, missing is normal.** Your own empty section says what goes there and offers one action. On someone else's Library, empty sections are hidden. Missing covers and metadata are never flagged; ask only when the answer helps right then, such as the page count when a Reading starts.
 5. **A number earns its place.** It feels good, shows a habit, gives an insight or helps you remember. The landing page shows at most two: Reading goal progress if a goal is set, and the Streak if it is alive. It never suggests setting a goal, and a broken Streak goes unmentioned.
-6. **The group as it is now, not as events.** What people are reading, who owns this book, the next Meeting and who is going. No activity feed and no endless scroll. "Reading now" is grouped by person, most recently active first, without dates.
-7. **Nothing is private among members.** Notes and Quote comments included. The app never asks about sharing and offers no switch.
+6. **Your Circle as it is now, not as events.** What people are reading, who owns this book, the next Meeting and who is going. No activity feed and no endless scroll. "Reading now" is grouped by person, most recently active first, without dates.
+7. **Nothing is private inside your Circle.** Notes and Quote comments included. There is no setting. Joining a Book club is the one moment the app asks, and it says what joining opens.
 8. **Frequent actions stay short (web).**
    - Add a book: once the ISBN is in, one press adds it as owned. Wishlist and borrowed sit at the same step, nothing else is required, and the field is ready for the next book. Exception: scanning with the phone camera takes two presses for one book, Done and then the scan list’s add, since scanning alone never adds.
    - Log progress: type the number on the landing page and confirm.
@@ -73,16 +73,19 @@ The product is called "Hexbound", in both languages. "Shelf" is its technical na
 
 Every other term keeps its glossary word, in lowercase mid-sentence.
 
-| Glossary              | English                                        | French                                           |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------ |
-| Edition, Library Item | book ("edition" only when two versions differ) | livre (« édition » only then)                    |
-| User                  | the person's name, "member", "the group"       | le nom de la personne, « membre », « le groupe » |
-| Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois                  |
-| Sitting               | reading time; the timer                        | temps de lecture ; le chrono                     |
-| Abandoned             | abandoned                                      | abandonné                                        |
-| Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc                    |
-| Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series)        |
-| manual Edition        | a book you added by hand                       | un livre ajouté à la main                        |
+| Glossary              | English                                        | French                                    |
+| --------------------- | ---------------------------------------------- | ----------------------------------------- |
+| Edition, Library Item | book ("edition" only when two versions differ) | livre (« édition » only then)             |
+| User                  | the person's name, "member"                    | le nom de la personne, « membre »         |
+| Circle                | your circle                                    | ton cercle                                |
+| Book club             | book club                                      | club de lecture                           |
+| Organiser             | organiser                                      | organisateur                              |
+| Reading               | started, finished, read twice                  | commencé, terminé, lu deux fois           |
+| Sitting               | reading time; the timer                        | temps de lecture ; le chrono              |
+| Abandoned             | abandoned                                      | abandonné                                 |
+| Loan                  | lent to Marc, borrowed from Marc               | prêté à Marc, emprunté à Marc             |
+| Streak                | 7 days in a row                                | 7 jours d’affilée (« série » is a Series) |
+| manual Edition        | a book you added by hand                       | un livre ajouté à la main                 |
 
 ## Accessibility & Inclusion
 

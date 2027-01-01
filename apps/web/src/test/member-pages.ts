@@ -39,11 +39,11 @@ export const memberPages = [
   // An Author and a Series are headed by their names: `quietBook` answers for these too.
   { path: `/authors/${authorId}`, fr: 'Octavia Butler', en: 'Octavia Butler' },
   { path: `/series/${seriesId}`, fr: 'Patternist', en: 'Patternist' },
-  { path: '/group', fr: 'Le groupe', en: 'The group' },
+  { path: '/circle', fr: 'Cercle', en: 'Circle' },
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002', fr: 'Grace', en: 'Grace' },
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002/wishlist', fr: 'Grace', en: 'Grace' },
   { path: '/libraries/01936f7e-0000-7000-8000-000000000002/stats', fr: 'Grace', en: 'Grace' },
-  { path: '/meetings', fr: 'Club de lecture', en: 'Book club' },
+  { path: '/meetings', fr: 'Clubs de lecture', en: 'Book clubs' },
   // A Meeting is headed by its date: `quietMeeting` answers for this one.
   { path: `/meetings/${meetingId}`, fr: 'Samedi 15 janvier 2000', en: 'Saturday, January 15, 2000' },
   { path: '/stats', fr: 'Statistiques', en: 'Stats' },
@@ -74,12 +74,14 @@ export function quietMeeting() {
     references: [],
     going: [],
     not_going: [],
+    club: { id: 'c1', name: 'Les mardis' },
+    can_manage: true,
   } satisfies Meeting;
   const meetingUrl = apiUrl(getGetMeetingUrl(meetingId));
   return [http.get(meetingUrl, () => HttpResponse.json(meeting))];
 }
 
-/** The group and the Library of `memberPages`, with nothing in them but one book. */
+/** The Circle and the Library of `memberPages`, with nothing in them but one book. */
 export function quietGroup() {
   const view = aLibraryView('Grace', [anItem('Kindred')]);
   return [

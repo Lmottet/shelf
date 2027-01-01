@@ -1,8 +1,13 @@
+import { Link } from '@tanstack/react-router';
+
 import { useTranslation } from 'react-i18next';
 
 import { AddressInput } from '@/components/base/AddressInput';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { Loading } from '@/components/feedback/Loading';
 import { PageTitle } from '@/components/layout/PageTitle';
+import { Button } from '@/components/ui/button';
+import { useClubs } from '@/domain/club/queries';
 import { useOwnedSearch } from '@/domain/edition/queries';
 import { useDebounced } from '@/hooks/use-debounced';
 
@@ -16,6 +21,21 @@ export function GroupPage({ q, onSearch }: Readonly<{ q: string | undefined; onS
   const text = q?.trim() ?? '';
   const asked = useDebounced(text);
   const search = useOwnedSearch(asked);
+  const clubs = useClubs();
+  // In no Book club, there is nobody to search or to show.
+  if (clubs.data?.length === 0) {
+    return (
+      <div className='flex flex-col gap-6'>
+        <PageTitle>{t('title')}</PageTitle>
+        <EmptyState message={t('noClub')}>
+          <Button asChild variant='outline'>
+            <Link to='/meetings'>{t('toClubs')}</Link>
+          </Button>
+        </EmptyState>
+      </div>
+    );
+  }
+
   const found = asked ? (
     <Found
       text={asked}

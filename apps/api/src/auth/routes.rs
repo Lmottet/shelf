@@ -35,7 +35,7 @@ const RETURN_PATHS: [&str; 8] = [
     "/",
     "/library",
     "/library/add",
-    "/group",
+    "/circle",
     "/meetings",
     "/stats",
     "/profile",

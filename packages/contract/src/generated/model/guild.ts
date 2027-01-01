@@ -10,8 +10,12 @@
  */
 export interface Guild {
   birthdays_enabled: boolean;
-  /** Whether Meeting posts are on. */
-  book_club_enabled: boolean;
+  /**
+     * Whether Meeting posts are on.
+     * The one Book club whose Meetings are posted here; null for none.
+     * @nullable
+     */
+  book_club_id?: string | null;
   /** Whether fun slash commands are on. */
   commands_enabled: boolean;
   /** Discord's id of the server: digits, too large for a JSON number. */

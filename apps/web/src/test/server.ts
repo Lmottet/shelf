@@ -1,6 +1,7 @@
 import { setupServer } from 'msw/node';
 
 import { quietMembers, quietTags } from './admin-pages';
+import { quietClubs } from './clubs';
 import { quietHome } from './home';
 import { quietLoansAndQuotes } from './loans';
 import { quietBook, quietGroup, quietMeeting } from './member-pages';
@@ -22,5 +23,6 @@ export const server = setupServer(
   ...quietSessions(),
   ...quietSittings(),
   ...quietTags(),
+  ...quietClubs(),
   ...quietMembers(),
 );

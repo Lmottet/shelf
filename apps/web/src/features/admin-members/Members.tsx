@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useSetOrganiserPermission } from '@/domain/club/queries';
 import { useRemoveMember } from '@/domain/member/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatInstantDay } from '@/utils/format';
@@ -33,6 +34,29 @@ function NewSignIn({ email }: Readonly<{ email: string }>) {
 
 /** The email for someone who hasn't chosen a name. */
 const nameOf = (user: UserSummary) => user.display_name ?? user.email;
+
+/** Whether they may create Book clubs. */
+function OrganiserPermission({ user, name }: Readonly<{ user: UserSummary; name: string }>) {
+  const { t } = useTranslation(['adminMembers', 'errors']);
+  const set = useSetOrganiserPermission();
+  return (
+    <>
+      <Button
+        variant='ghost'
+        size='sm'
+
+        disabled={set.isPending}
+        aria-label={t(user.organiser ? 'organiser.revokeNamed' : 'organiser.grantNamed', { name })}
+        onClick={() => {
+          set.mutate({ userId: user.id, organiser: !user.organiser });
+        }}
+      >
+        {t(user.organiser ? 'organiser.revoke' : 'organiser.grant')}
+      </Button>
+      {set.error ? <ErrorAlert>{t(errorMessageKey(set.error))}</ErrorAlert> : null}
+    </>
+  );
+}
 
 /** `onRemoved` moves the focus off a row about to leave the list. */
 function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () => void }>) {
@@ -65,6 +89,7 @@ function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () =>
           <p className='flex flex-wrap items-center gap-x-2 gap-y-1'>
             <span className='font-medium wrap-anywhere'>{name}</span>
             {user.role === 'admin' ? <Badge variant='outline'>{t('admin')}</Badge> : null}
+            {user.organiser && user.role !== 'admin' ? <Badge variant='outline'>{t('organiser.badge')}</Badge> : null}
             {user.disabled ? <Badge variant='destructive'>{t('disabled')}</Badge> : null}
             {user.awaiting_sign_in ? <Badge variant='outline'>{t('awaited')}</Badge> : null}
           </p>
@@ -75,6 +100,7 @@ function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () =>
       {/* Nothing here applies to an Admin. */}
       {user.role === 'admin' ? null : (
         <div className='flex flex-wrap gap-2'>
+          <OrganiserPermission user={user} name={name} />
           <ChangeEmail user={user} name={name} />
           <DisableMember user={user} name={name} />
           <ConfirmDialog

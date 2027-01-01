@@ -3,6 +3,7 @@
 use serde::Deserialize;
 use time::{OffsetDateTime, UtcOffset};
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use super::references::MeetingReferenceInput;
 use crate::{error::ApiError, extract::Patch, text};
@@ -63,6 +64,8 @@ fn link(raw: &str) -> Result<String, ApiError> {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewMeeting {
+    /// The Book club it is for, which you organise.
+    pub(super) club_id: Uuid,
     /// Past instants are accepted.
     #[schema(value_type = String, format = DateTime)]
     starts_at: Instant,

@@ -40,7 +40,7 @@ export function MemberLayout({ libraryId }: Readonly<{ libraryId: string }>) {
         if (items.length === 0) {
           return (
             <div className='flex flex-col gap-4'>
-              <BackLink to='group' />
+              <BackLink to='circle' />
               <PageTitle>{name}</PageTitle>
               <p>{t('noBook')}</p>
             </div>
@@ -57,7 +57,7 @@ export function MemberLayout({ libraryId }: Readonly<{ libraryId: string }>) {
         ].filter((tab) => tab !== null);
         return (
           <div className='flex flex-col gap-4'>
-            <BackLink to='group' />
+            <BackLink to='circle' />
             <SectionWithTabs title={name} navLabel={t('nav')} tabs={tabs}>
               <Outlet />
             </SectionWithTabs>

@@ -79,7 +79,7 @@ impl Cache {
 
 /// A write to `guilds` from outside the timer is committed: what is held
 /// serves no more, and the timer works out again what is due.
-pub(super) async fn saved(state: &AppState) {
+pub(crate) async fn saved(state: &AppState) {
     state.discord.settings.forget().await;
     state.timer_wake.notify_one();
 }

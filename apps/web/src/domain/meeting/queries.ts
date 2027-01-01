@@ -21,7 +21,7 @@ import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
 
 /** A Meeting with who answered, and the books it discusses. */
-const meetingSubjects = ['meeting', 'answer', 'user', ...editionSubjects] as const;
+const meetingSubjects = ['meeting', 'answer', 'user', 'club', ...editionSubjects] as const;
 
 const booksOf = (meeting: Pick<Meeting, 'references'>) =>
   meeting.references.flatMap((reference) => (reference.kind === 'edition' ? [reference.edition] : []));
@@ -109,7 +109,7 @@ export function useDeleteMeeting(id: string, leave: () => Promise<unknown>) {
   });
 }
 
-/** A member's Answer as an Admin sets it: `null` is no Answer. Nobody is told. */
+/** A member's Answer as an Organiser sets it: `null` is no Answer. Nobody is told. */
 export function useSetMeetingAnswer(id: string, userId: string) {
   return useMutation({
     meta: { modifies: ['answer'], awaited: true },

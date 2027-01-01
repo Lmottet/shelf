@@ -74,7 +74,7 @@ async fn a_joined_guild_is_listed_with_only_fun_slash_commands_on(pool: PgPool) 
     assert_eq!(guild["reactions_enabled"], false);
     assert_eq!(guild["birthdays_enabled"], false);
     assert_eq!(guild["songs_enabled"], false);
-    assert_eq!(guild["book_club_enabled"], false);
+    assert_eq!(guild["book_club_id"], Value::Null);
     assert_eq!(guild["post_channel_id"], Value::Null);
     assert_eq!(guild["left_at"], Value::Null);
 }
@@ -156,8 +156,8 @@ async fn an_admin_changes_one_setting_at_a_time(pool: PgPool) {
         ("reactions_enabled", json!(true)),
         ("birthdays_enabled", json!(true)),
         ("songs_enabled", json!(true)),
-        ("book_club_enabled", json!(true)),
-        ("book_club_enabled", json!(false)),
+        ("book_club_id", json!(crate::support::TEST_CLUB)),
+        ("book_club_id", Value::Null),
         ("post_channel_id", json!("400000000000000005")),
         ("post_channel_id", Value::Null),
     ] {
@@ -183,7 +183,7 @@ async fn a_change_that_cannot_be_read_saves_nothing(pool: PgPool) {
 
     for change in [
         json!({ "songs_enabled": null }),
-        json!({ "book_club_enabled": null }),
+        json!({ "book_club_id": "01900000-0000-7000-8000-000000000000" }),
         json!({ "post_channel_id": "general" }),
         json!({ "post_channel_id": "0" }),
         json!({ "post_channel_id": "18446744073709551615" }),
@@ -236,7 +236,7 @@ fn woken(u: &Users) -> bool {
 async fn book_club_remembers_when_it_was_last_turned_on(pool: PgPool) {
     let (u, guild) = a_guild_with_a_bot(pool, &[TOKEN]).await;
     assert_eq!(book_club_since(&u).await, None);
-    let change = |on: bool| json!({ "book_club_enabled": on });
+    let change = |on: bool| json!({ "book_club_id": on.then_some(crate::support::TEST_CLUB) });
 
     change_guild(&u, &guild, change(true)).await;
     let first = book_club_since(&u).await.expect("turned on");
@@ -262,7 +262,12 @@ async fn book_club_remembers_when_it_was_last_turned_on(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn book_club_registers_no_slash_command(pool: PgPool) {
     let (u, guild) = a_guild_with_a_bot(pool, &[TOKEN]).await;
-    let (status, body) = change_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
+    let (status, body) = change_guild(
+        &u,
+        &guild,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
     assert_eq!(status, 200, "{body}");
     assert!(u.app.mock.received_requests().await.unwrap().is_empty());
 }
@@ -499,7 +504,12 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
     assert!(chosen.songs_enabled && !chosen.commands_enabled);
     assert_eq!(chosen.post_channel_id, Some(Id::new(42)));
     let book_guild = guilds(&u).await[0].clone();
-    let (status, _) = change_guild(&u, &book_guild, json!({ "book_club_enabled": true })).await;
+    let (status, _) = change_guild(
+        &u,
+        &book_guild,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
     assert_eq!(status, 200);
     assert!(settings(&u, BOOK_GUILD).await.unwrap().book_club_enabled);
 

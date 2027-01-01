@@ -9,6 +9,7 @@ import type {
   AddItem,
   AdminBlogPost,
   AdminBlogPostSummary,
+  AdminBookClub,
   AnswerInput,
   AudibleEdition,
   AuthorPage,
@@ -19,8 +20,12 @@ import type {
   BlogPostChanges,
   BlogPostPage,
   BlogReferenceInput,
+  BookClub,
+  BookClubName,
+  BookClubSummary,
   BorrowedLoan,
   BotHealth,
+  ClubInvitation,
   CommandReply,
   CommandReplyInput,
   CommandReplyList,
@@ -64,6 +69,7 @@ import type {
   MobileSignIn,
   NewBlogImage,
   NewBlogPost,
+  NewClubInvitation,
   NewEmail,
   NewInvitation,
   NewLoan,
@@ -968,6 +974,70 @@ export const unpublishBlogPost = async (id: string, options?: Parameters<typeof 
 
 
 
+export type listAllBookClubsResponse200 = {
+  data: AdminBookClub[]
+  status: 200
+}
+
+export type listAllBookClubsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listAllBookClubsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listAllBookClubsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listAllBookClubsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listAllBookClubsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listAllBookClubsResponseSuccess = (listAllBookClubsResponse200) & {
+  headers: Headers;
+};
+export type listAllBookClubsResponseError = (listAllBookClubsResponse401 | listAllBookClubsResponse403 | listAllBookClubsResponse429 | listAllBookClubsResponse500 | listAllBookClubsResponse503) & {
+  headers: Headers;
+};
+
+export type listAllBookClubsResponse = (listAllBookClubsResponseSuccess | listAllBookClubsResponseError)
+
+export const getListAllBookClubsUrl = () => {
+
+
+
+
+  return `/admin/book-clubs`
+}
+
+/**
+ * Admin only: names, sizes and Organisers, never what a club does.
+ * @summary List every Book club.
+ */
+export const listAllBookClubs = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listAllBookClubsResponse> => {
+
+  return kyFetch<listAllBookClubsResponse>(getListAllBookClubsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type googleMobileResponse200 = {
   data: MobileSession
   status: 200
@@ -1715,6 +1785,860 @@ export const getBlogPost = async (slug: string, options?: Parameters<typeof kyFe
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listBookClubsResponse200 = {
+  data: BookClubSummary[]
+  status: 200
+}
+
+export type listBookClubsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listBookClubsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listBookClubsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listBookClubsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listBookClubsResponseSuccess = (listBookClubsResponse200) & {
+  headers: Headers;
+};
+export type listBookClubsResponseError = (listBookClubsResponse401 | listBookClubsResponse429 | listBookClubsResponse500 | listBookClubsResponse503) & {
+  headers: Headers;
+};
+
+export type listBookClubsResponse = (listBookClubsResponseSuccess | listBookClubsResponseError)
+
+export const getListBookClubsUrl = () => {
+
+
+
+
+  return `/book-clubs`
+}
+
+/**
+ * Those you are in, by name.
+ * @summary List your Book clubs.
+ */
+export const listBookClubs = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listBookClubsResponse> => {
+
+  return kyFetch<listBookClubsResponse>(getListBookClubsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createBookClubResponse201 = {
+  data: BookClub
+  status: 201
+}
+
+export type createBookClubResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type createBookClubResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type createBookClubResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createBookClubResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type createBookClubResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type createBookClubResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createBookClubResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type createBookClubResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type createBookClubResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createBookClubResponseSuccess = (createBookClubResponse201) & {
+  headers: Headers;
+};
+export type createBookClubResponseError = (createBookClubResponse400 | createBookClubResponse401 | createBookClubResponse403 | createBookClubResponse413 | createBookClubResponse415 | createBookClubResponse422 | createBookClubResponse429 | createBookClubResponse500 | createBookClubResponse503) & {
+  headers: Headers;
+};
+
+export type createBookClubResponse = (createBookClubResponseSuccess | createBookClubResponseError)
+
+export const getCreateBookClubUrl = () => {
+
+
+
+
+  return `/book-clubs`
+}
+
+/**
+ * For an Organiser, who becomes the first Organiser of it.
+ * @summary Create a Book club.
+ */
+export const createBookClub = async (bookClubName: BookClubName, options?: Parameters<typeof kyFetch>[1]): Promise<createBookClubResponse> => {
+
+  return kyFetch<createBookClubResponse>(getCreateBookClubUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', bookClubName, options?.headers)
+  }
+);}
+
+
+
+export type getBookClubResponse200 = {
+  data: BookClub
+  status: 200
+}
+
+export type getBookClubResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type getBookClubResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type getBookClubResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getBookClubResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type getBookClubResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type getBookClubResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getBookClubResponseSuccess = (getBookClubResponse200) & {
+  headers: Headers;
+};
+export type getBookClubResponseError = (getBookClubResponse400 | getBookClubResponse401 | getBookClubResponse404 | getBookClubResponse429 | getBookClubResponse500 | getBookClubResponse503) & {
+  headers: Headers;
+};
+
+export type getBookClubResponse = (getBookClubResponseSuccess | getBookClubResponseError)
+
+export const getGetBookClubUrl = (id: string,) => {
+
+
+
+
+  return `/book-clubs/${id}`
+}
+
+/**
+ * For the Users in it, and for an Admin, who manages it without being in it.
+ * @summary Read a Book club.
+ */
+export const getBookClub = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getBookClubResponse> => {
+
+  return kyFetch<getBookClubResponse>(getGetBookClubUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteBookClubResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBookClubResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type deleteBookClubResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type deleteBookClubResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteBookClubResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteBookClubResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type deleteBookClubResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type deleteBookClubResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type deleteBookClubResponseSuccess = (deleteBookClubResponse204) & {
+  headers: Headers;
+};
+export type deleteBookClubResponseError = (deleteBookClubResponse400 | deleteBookClubResponse401 | deleteBookClubResponse403 | deleteBookClubResponse404 | deleteBookClubResponse429 | deleteBookClubResponse500 | deleteBookClubResponse503) & {
+  headers: Headers;
+};
+
+export type deleteBookClubResponse = (deleteBookClubResponseSuccess | deleteBookClubResponseError)
+
+export const getDeleteBookClubUrl = (id: string,) => {
+
+
+
+
+  return `/book-clubs/${id}`
+}
+
+/**
+ * Its Meetings and their Answers go with it. It cannot be undone.
+ * @summary Delete a Book club.
+ */
+export const deleteBookClub = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<deleteBookClubResponse> => {
+
+  return kyFetch<deleteBookClubResponse>(getDeleteBookClubUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type renameBookClubResponse200 = {
+  data: BookClub
+  status: 200
+}
+
+export type renameBookClubResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type renameBookClubResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type renameBookClubResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type renameBookClubResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type renameBookClubResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type renameBookClubResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type renameBookClubResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type renameBookClubResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type renameBookClubResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type renameBookClubResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type renameBookClubResponseSuccess = (renameBookClubResponse200) & {
+  headers: Headers;
+};
+export type renameBookClubResponseError = (renameBookClubResponse400 | renameBookClubResponse401 | renameBookClubResponse403 | renameBookClubResponse404 | renameBookClubResponse413 | renameBookClubResponse415 | renameBookClubResponse422 | renameBookClubResponse429 | renameBookClubResponse500 | renameBookClubResponse503) & {
+  headers: Headers;
+};
+
+export type renameBookClubResponse = (renameBookClubResponseSuccess | renameBookClubResponseError)
+
+export const getRenameBookClubUrl = (id: string,) => {
+
+
+
+
+  return `/book-clubs/${id}`
+}
+
+/**
+ * For its Organisers, and for an Admin.
+ * @summary Rename a Book club.
+ */
+export const renameBookClub = async (id: string,
+    bookClubName: BookClubName, options?: Parameters<typeof kyFetch>[1]): Promise<renameBookClubResponse> => {
+
+  return kyFetch<renameBookClubResponse>(getRenameBookClubUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', bookClubName, options?.headers)
+  }
+);}
+
+
+
+export type listInvitableUsersResponse200 = {
+  data: UserName[]
+  status: 200
+}
+
+export type listInvitableUsersResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listInvitableUsersResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listInvitableUsersResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listInvitableUsersResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listInvitableUsersResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listInvitableUsersResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listInvitableUsersResponseSuccess = (listInvitableUsersResponse200) & {
+  headers: Headers;
+};
+export type listInvitableUsersResponseError = (listInvitableUsersResponse400 | listInvitableUsersResponse401 | listInvitableUsersResponse404 | listInvitableUsersResponse429 | listInvitableUsersResponse500 | listInvitableUsersResponse503) & {
+  headers: Headers;
+};
+
+export type listInvitableUsersResponse = (listInvitableUsersResponseSuccess | listInvitableUsersResponseError)
+
+export const getListInvitableUsersUrl = (id: string,) => {
+
+
+
+
+  return `/book-clubs/${id}/invitable`
+}
+
+/**
+ * Every User with a display name who is neither in the club nor already asked.
+ * @summary List the Users an Organiser may invite.
+ */
+export const listInvitableUsers = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<listInvitableUsersResponse> => {
+
+  return kyFetch<listInvitableUsersResponse>(getListInvitableUsersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inviteToBookClubResponse200 = {
+  data: BookClub
+  status: 200
+}
+
+export type inviteToBookClubResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type inviteToBookClubResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type inviteToBookClubResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type inviteToBookClubResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type inviteToBookClubResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type inviteToBookClubResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type inviteToBookClubResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type inviteToBookClubResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type inviteToBookClubResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type inviteToBookClubResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type inviteToBookClubResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type inviteToBookClubResponseSuccess = (inviteToBookClubResponse200) & {
+  headers: Headers;
+};
+export type inviteToBookClubResponseError = (inviteToBookClubResponse400 | inviteToBookClubResponse401 | inviteToBookClubResponse403 | inviteToBookClubResponse404 | inviteToBookClubResponse409 | inviteToBookClubResponse413 | inviteToBookClubResponse415 | inviteToBookClubResponse422 | inviteToBookClubResponse429 | inviteToBookClubResponse500 | inviteToBookClubResponse503) & {
+  headers: Headers;
+};
+
+export type inviteToBookClubResponse = (inviteToBookClubResponseSuccess | inviteToBookClubResponseError)
+
+export const getInviteToBookClubUrl = (id: string,) => {
+
+
+
+
+  return `/book-clubs/${id}/invitations`
+}
+
+/**
+ * For its Organisers only, an Admin outside it included. Inviting someone
+ * already asked changes nothing.
+ * @summary Invite a User into a Book club.
+ */
+export const inviteToBookClub = async (id: string,
+    newClubInvitation: NewClubInvitation, options?: Parameters<typeof kyFetch>[1]): Promise<inviteToBookClubResponse> => {
+
+  return kyFetch<inviteToBookClubResponse>(getInviteToBookClubUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', newClubInvitation, options?.headers)
+  }
+);}
+
+
+
+export type cancelClubInvitationResponse200 = {
+  data: BookClub
+  status: 200
+}
+
+export type cancelClubInvitationResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type cancelClubInvitationResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type cancelClubInvitationResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type cancelClubInvitationResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type cancelClubInvitationResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type cancelClubInvitationResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type cancelClubInvitationResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type cancelClubInvitationResponseSuccess = (cancelClubInvitationResponse200) & {
+  headers: Headers;
+};
+export type cancelClubInvitationResponseError = (cancelClubInvitationResponse400 | cancelClubInvitationResponse401 | cancelClubInvitationResponse403 | cancelClubInvitationResponse404 | cancelClubInvitationResponse429 | cancelClubInvitationResponse500 | cancelClubInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type cancelClubInvitationResponse = (cancelClubInvitationResponseSuccess | cancelClubInvitationResponseError)
+
+export const getCancelClubInvitationUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/book-clubs/${id}/invitations/${userId}`
+}
+
+/**
+ * The User is not told.
+ * @summary Cancel a Club invitation.
+ */
+export const cancelClubInvitation = async (id: string,
+    userId: string, options?: Parameters<typeof kyFetch>[1]): Promise<cancelClubInvitationResponse> => {
+
+  return kyFetch<cancelClubInvitationResponse>(getCancelClubInvitationUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type addClubOrganiserResponse200 = {
+  data: BookClub
+  status: 200
+}
+
+export type addClubOrganiserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type addClubOrganiserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addClubOrganiserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addClubOrganiserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addClubOrganiserResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addClubOrganiserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type addClubOrganiserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type addClubOrganiserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type addClubOrganiserResponseSuccess = (addClubOrganiserResponse200) & {
+  headers: Headers;
+};
+export type addClubOrganiserResponseError = (addClubOrganiserResponse400 | addClubOrganiserResponse401 | addClubOrganiserResponse403 | addClubOrganiserResponse404 | addClubOrganiserResponse409 | addClubOrganiserResponse429 | addClubOrganiserResponse500 | addClubOrganiserResponse503) & {
+  headers: Headers;
+};
+
+export type addClubOrganiserResponse = (addClubOrganiserResponseSuccess | addClubOrganiserResponseError)
+
+export const getAddClubOrganiserUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/book-clubs/${id}/organisers/${userId}`
+}
+
+/**
+ * They need the Organiser permission.
+ * @summary Make someone in a Book club one of its Organisers.
+ */
+export const addClubOrganiser = async (id: string,
+    userId: string, options?: Parameters<typeof kyFetch>[1]): Promise<addClubOrganiserResponse> => {
+
+  return kyFetch<addClubOrganiserResponse>(getAddClubOrganiserUrl(id,userId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+export type removeClubOrganiserResponse200 = {
+  data: BookClub
+  status: 200
+}
+
+export type removeClubOrganiserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeClubOrganiserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeClubOrganiserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeClubOrganiserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeClubOrganiserResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type removeClubOrganiserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeClubOrganiserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeClubOrganiserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeClubOrganiserResponseSuccess = (removeClubOrganiserResponse200) & {
+  headers: Headers;
+};
+export type removeClubOrganiserResponseError = (removeClubOrganiserResponse400 | removeClubOrganiserResponse401 | removeClubOrganiserResponse403 | removeClubOrganiserResponse404 | removeClubOrganiserResponse409 | removeClubOrganiserResponse429 | removeClubOrganiserResponse500 | removeClubOrganiserResponse503) & {
+  headers: Headers;
+};
+
+export type removeClubOrganiserResponse = (removeClubOrganiserResponseSuccess | removeClubOrganiserResponseError)
+
+export const getRemoveClubOrganiserUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/book-clubs/${id}/organisers/${userId}`
+}
+
+/**
+ * They stay in it. For an Admin, or for the Organiser themselves.
+ * @summary Stop someone organising a Book club.
+ */
+export const removeClubOrganiser = async (id: string,
+    userId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeClubOrganiserResponse> => {
+
+  return kyFetch<removeClubOrganiserResponse>(getRemoveClubOrganiserUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type removeFromBookClubResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeFromBookClubResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type removeFromBookClubResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removeFromBookClubResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type removeFromBookClubResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removeFromBookClubResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type removeFromBookClubResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type removeFromBookClubResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type removeFromBookClubResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type removeFromBookClubResponseSuccess = (removeFromBookClubResponse204) & {
+  headers: Headers;
+};
+export type removeFromBookClubResponseError = (removeFromBookClubResponse400 | removeFromBookClubResponse401 | removeFromBookClubResponse403 | removeFromBookClubResponse404 | removeFromBookClubResponse409 | removeFromBookClubResponse429 | removeFromBookClubResponse500 | removeFromBookClubResponse503) & {
+  headers: Headers;
+};
+
+export type removeFromBookClubResponse = (removeFromBookClubResponseSuccess | removeFromBookClubResponseError)
+
+export const getRemoveFromBookClubUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/book-clubs/${id}/people/${userId}`
+}
+
+/**
+ * Their Answers to Meetings to come go with them.
+ * @summary Leave a Book club, or remove someone from it.
+ */
+export const removeFromBookClub = async (id: string,
+    userId: string, options?: Parameters<typeof kyFetch>[1]): Promise<removeFromBookClubResponse> => {
+
+  return kyFetch<removeFromBookClubResponse>(getRemoveFromBookClubUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }
@@ -5453,7 +6377,7 @@ export const getListLibrariesUrl = () => {
 }
 
 /**
- * Every User's Library, yours included.
+ * Yours, and those of your Circle.
  * @summary List the Libraries.
  */
 export const listLibraries = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listLibrariesResponse> => {
@@ -6128,6 +7052,213 @@ export const updateMe = async (updateMeBody: UpdateMe, options?: Parameters<type
   {
     ...options,
     ...jsonRequestOptions('PATCH', updateMeBody, options?.headers)
+  }
+);}
+
+
+
+export type listOwnClubInvitationsResponse200 = {
+  data: ClubInvitation[]
+  status: 200
+}
+
+export type listOwnClubInvitationsResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type listOwnClubInvitationsResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type listOwnClubInvitationsResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type listOwnClubInvitationsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listOwnClubInvitationsResponseSuccess = (listOwnClubInvitationsResponse200) & {
+  headers: Headers;
+};
+export type listOwnClubInvitationsResponseError = (listOwnClubInvitationsResponse401 | listOwnClubInvitationsResponse429 | listOwnClubInvitationsResponse500 | listOwnClubInvitationsResponse503) & {
+  headers: Headers;
+};
+
+export type listOwnClubInvitationsResponse = (listOwnClubInvitationsResponseSuccess | listOwnClubInvitationsResponseError)
+
+export const getListOwnClubInvitationsUrl = () => {
+
+
+
+
+  return `/me/club-invitations`
+}
+
+/**
+ * Oldest invitation first.
+ * @summary List the Book clubs that invite you.
+ */
+export const listOwnClubInvitations = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listOwnClubInvitationsResponse> => {
+
+  return kyFetch<listOwnClubInvitationsResponse>(getListOwnClubInvitationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type acceptClubInvitationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type acceptClubInvitationResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type acceptClubInvitationResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type acceptClubInvitationResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type acceptClubInvitationResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type acceptClubInvitationResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type acceptClubInvitationResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type acceptClubInvitationResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type acceptClubInvitationResponseSuccess = (acceptClubInvitationResponse204) & {
+  headers: Headers;
+};
+export type acceptClubInvitationResponseError = (acceptClubInvitationResponse400 | acceptClubInvitationResponse401 | acceptClubInvitationResponse403 | acceptClubInvitationResponse404 | acceptClubInvitationResponse429 | acceptClubInvitationResponse500 | acceptClubInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type acceptClubInvitationResponse = (acceptClubInvitationResponseSuccess | acceptClubInvitationResponseError)
+
+export const getAcceptClubInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/me/club-invitations/${id}/accept`
+}
+
+/**
+ * You join the club, and everyone in it may see your Library from then on.
+ * @summary Accept a Club invitation.
+ */
+export const acceptClubInvitation = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<acceptClubInvitationResponse> => {
+
+  return kyFetch<acceptClubInvitationResponse>(getAcceptClubInvitationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type declineClubInvitationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type declineClubInvitationResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type declineClubInvitationResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type declineClubInvitationResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type declineClubInvitationResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type declineClubInvitationResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type declineClubInvitationResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type declineClubInvitationResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type declineClubInvitationResponseSuccess = (declineClubInvitationResponse204) & {
+  headers: Headers;
+};
+export type declineClubInvitationResponseError = (declineClubInvitationResponse400 | declineClubInvitationResponse401 | declineClubInvitationResponse403 | declineClubInvitationResponse404 | declineClubInvitationResponse429 | declineClubInvitationResponse500 | declineClubInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type declineClubInvitationResponse = (declineClubInvitationResponseSuccess | declineClubInvitationResponseError)
+
+export const getDeclineClubInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/me/club-invitations/${id}/decline`
+}
+
+/**
+ * Nobody is told.
+ * @summary Decline a Club invitation.
+ */
+export const declineClubInvitation = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<declineClubInvitationResponse> => {
+
+  return kyFetch<declineClubInvitationResponse>(getDeclineClubInvitationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
@@ -9956,7 +11087,7 @@ export const getListMeetingsUrl = () => {
 /**
  * Upcoming ones (not started yet) soonest first, then past ones newest first.
  * Cancelled Meetings keep their place.
- * @summary List every Meeting.
+ * @summary List the Meetings of your Book clubs.
  */
 export const listMeetings = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listMeetingsResponse> => {
 
@@ -9989,6 +11120,11 @@ export type createMeetingResponse401 = {
 export type createMeetingResponse403 = {
   data: Problem
   status: 403
+}
+
+export type createMeetingResponse404 = {
+  data: Problem
+  status: 404
 }
 
 export type createMeetingResponse413 = {
@@ -10024,7 +11160,7 @@ export type createMeetingResponse503 = {
 export type createMeetingResponseSuccess = (createMeetingResponse201) & {
   headers: Headers;
 };
-export type createMeetingResponseError = (createMeetingResponse400 | createMeetingResponse401 | createMeetingResponse403 | createMeetingResponse413 | createMeetingResponse415 | createMeetingResponse422 | createMeetingResponse429 | createMeetingResponse500 | createMeetingResponse503) & {
+export type createMeetingResponseError = (createMeetingResponse400 | createMeetingResponse401 | createMeetingResponse403 | createMeetingResponse404 | createMeetingResponse413 | createMeetingResponse415 | createMeetingResponse422 | createMeetingResponse429 | createMeetingResponse500 | createMeetingResponse503) & {
   headers: Headers;
 };
 
@@ -11875,7 +13011,7 @@ export const getListUserNamesUrl = () => {
 }
 
 /**
- * Every User with a display name, you included, sorted by name.
+ * You and your Circle, those with a display name, sorted by name.
  * @summary List the Users who can be named.
  */
 export const listUserNames = async ( options?: Parameters<typeof kyFetch>[1]): Promise<listUserNamesResponse> => {
@@ -12219,5 +13355,154 @@ export const changeUserEmail = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', newEmail, options?.headers)
+  }
+);}
+
+
+
+export type grantOrganiserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type grantOrganiserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type grantOrganiserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type grantOrganiserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type grantOrganiserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type grantOrganiserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type grantOrganiserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type grantOrganiserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type grantOrganiserResponseSuccess = (grantOrganiserResponse204) & {
+  headers: Headers;
+};
+export type grantOrganiserResponseError = (grantOrganiserResponse400 | grantOrganiserResponse401 | grantOrganiserResponse403 | grantOrganiserResponse404 | grantOrganiserResponse429 | grantOrganiserResponse500 | grantOrganiserResponse503) & {
+  headers: Headers;
+};
+
+export type grantOrganiserResponse = (grantOrganiserResponseSuccess | grantOrganiserResponseError)
+
+export const getGrantOrganiserUrl = (id: string,) => {
+
+
+
+
+  return `/users/${id}/organiser`
+}
+
+/**
+ * They may then create Book clubs.
+ * @summary Make a User an Organiser.
+ */
+export const grantOrganiser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<grantOrganiserResponse> => {
+
+  return kyFetch<grantOrganiserResponse>(getGrantOrganiserUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+export type revokeOrganiserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeOrganiserResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type revokeOrganiserResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type revokeOrganiserResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type revokeOrganiserResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type revokeOrganiserResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type revokeOrganiserResponse500 = {
+  data: Problem
+  status: 500
+}
+
+export type revokeOrganiserResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type revokeOrganiserResponseSuccess = (revokeOrganiserResponse204) & {
+  headers: Headers;
+};
+export type revokeOrganiserResponseError = (revokeOrganiserResponse400 | revokeOrganiserResponse401 | revokeOrganiserResponse403 | revokeOrganiserResponse404 | revokeOrganiserResponse429 | revokeOrganiserResponse500 | revokeOrganiserResponse503) & {
+  headers: Headers;
+};
+
+export type revokeOrganiserResponse = (revokeOrganiserResponseSuccess | revokeOrganiserResponseError)
+
+export const getRevokeOrganiserUrl = (id: string,) => {
+
+
+
+
+  return `/users/${id}/organiser`
+}
+
+/**
+ * They stay in their Book clubs and no longer organise any. An Admin is always
+ * one.
+ * @summary Stop a User being an Organiser.
+ */
+export const revokeOrganiser = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<revokeOrganiserResponse> => {
+
+  return kyFetch<revokeOrganiserResponse>(getRevokeOrganiserUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}

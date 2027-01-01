@@ -64,5 +64,12 @@
     "ofUser": "This address belongs to another member.",
     "ofAdmin": "This address is kept for an admin.",
     "invited": "This address is invited: revoke the invitation first."
+  },
+  "organiser": {
+    "badge": "Organiser",
+    "grant": "Let them organise",
+    "grantNamed": "Let {{name}} create book clubs",
+    "revoke": "Stop organising",
+    "revokeNamed": "Stop {{name}} organising book clubs"
   }
 }

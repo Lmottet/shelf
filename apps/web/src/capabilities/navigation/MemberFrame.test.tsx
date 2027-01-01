@@ -13,8 +13,8 @@ const en = { languages: ['en'] };
 const places = [
   { name: 'Home', path: '/', heading: 'Reading' },
   { name: 'My library', path: '/library', heading: 'My library' },
-  { name: 'The group', path: '/group', heading: 'The group' },
-  { name: 'Book club', path: '/meetings', heading: 'Book club' },
+  { name: 'Circle', path: '/circle', heading: 'Circle' },
+  { name: 'Clubs', path: '/meetings', heading: 'Book clubs' },
   { name: 'Stats', path: '/stats', heading: 'Stats' },
 ];
 
@@ -55,7 +55,7 @@ describe('the member navigation', () => {
   it.each([
     ['/?shelf=2', 'Home'],
     ['/library/wishlist', 'My library'],
-    ['/meetings/01936f7e-0000-7000-8000-0000000000c1', 'Book club'],
+    ['/meetings/01936f7e-0000-7000-8000-0000000000c1', 'Clubs'],
   ])('marks, at %s, %s', async (path, name) => {
     server.use(itemsHandler(), signedIn());
     renderApp(path, en);

@@ -30,6 +30,7 @@ const aUser = (n: number, overrides: Partial<UserSummary> = {}): UserSummary => 
   email: `member${String(n)}@example.com`,
   display_name: null,
   role: 'member',
+  organiser: false,
   created_at: '2026-03-10T12:00:00Z',
   disabled: false,
   awaiting_sign_in: false,

@@ -225,14 +225,16 @@ pub(crate) struct Holding {
 /// owner's display name, those without one last, then by owner.
 pub(crate) async fn holdings(
     db: &sqlx::PgPool,
+    viewer: UserId,
     editions: &[Uuid],
 ) -> Result<Vec<Holding>, ApiError> {
     let rows = item_query!(
         ", i.library_id, i.user_id,
            (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS display_name",
-        "i.edition_id = ANY($1)",
+        "i.edition_id = ANY($1) AND in_circle($2, i.user_id)",
         order_by "(SELECT u.display_name FROM users u WHERE u.id = i.user_id), i.user_id",
         editions,
+        viewer.get(),
     )
     .fetch_all(db)
     .await?;
@@ -261,7 +263,7 @@ pub(crate) struct BeingRead {
 }
 
 /// The items whose Reading status is `reading`, whatever their ownership, in
-/// every Library but `viewer`'s and those of Users without a display name. By
+/// the Libraries of `viewer`'s Circle but those of Users without a display name. By
 /// display name, then User; each User's items oldest first.
 pub(crate) async fn being_read(
     db: impl sqlx::PgExecutor<'_>,
@@ -270,7 +272,7 @@ pub(crate) async fn being_read(
     let rows = item_query!(
         r#", i.library_id, i.user_id,
            (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS "display_name?""#,
-        "s.status = 'reading' AND i.user_id <> $1
+        "s.status = 'reading' AND i.user_id <> $1 AND in_circle($1, i.user_id)
          AND EXISTS (SELECT 1 FROM users u
                      WHERE u.id = i.user_id AND u.display_name IS NOT NULL)",
         order_by "(SELECT u.display_name FROM users u WHERE u.id = i.user_id),

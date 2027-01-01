@@ -1299,6 +1299,89 @@
         ]
       }
     },
+    "/admin/book-clubs": {
+      "get": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "List every Book club.",
+        "description": "Admin only: names, sizes and Organisers, never what a club does.",
+        "operationId": "list_all_book_clubs",
+        "responses": {
+          "200": {
+            "description": "Every Book club, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminBookClub"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/auth/google/mobile": {
       "post": {
         "tags": [
@@ -2361,6 +2444,1338 @@
             }
           }
         }
+      }
+    },
+    "/book-clubs": {
+      "get": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "List your Book clubs.",
+        "description": "Those you are in, by name.",
+        "operationId": "list_book_clubs",
+        "responses": {
+          "200": {
+            "description": "Your Book clubs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookClubSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Create a Book club.",
+        "description": "For an Organiser, who becomes the first Organiser of it.",
+        "operationId": "create_book_club",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookClubName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new Book club",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Organiser, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A name blank or too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/book-clubs/{id}": {
+      "get": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Read a Book club.",
+        "description": "For the Users in it, and for an Admin, who manages it without being in it.",
+        "operationId": "get_book_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Book club",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Delete a Book club.",
+        "description": "Its Meetings and their Answers go with it. It cannot be undone.",
+        "operationId": "delete_book_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not one of its Organisers, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Rename a Book club.",
+        "description": "For its Organisers, and for an Admin.",
+        "operationId": "rename_book_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookClubName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Book club as it now is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not one of its Organisers, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A name blank or too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/book-clubs/{id}/invitable": {
+      "get": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "List the Users an Organiser may invite.",
+        "description": "Every User with a display name who is neither in the club nor already asked.",
+        "operationId": "list_invitable_users",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Their ids and display names, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserName"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Book club of this id that you organise",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/book-clubs/{id}/invitations": {
+      "post": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Invite a User into a Book club.",
+        "description": "For its Organisers only, an Admin outside it included. Inviting someone\nalready asked changes nothing.",
+        "operationId": "invite_to_book_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewClubInvitation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Book club with the invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not one of its Organisers, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours, or no such User",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "They are already in it (`already_in_club`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not fit the schema",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/book-clubs/{id}/invitations/{user_id}": {
+      "delete": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Cancel a Club invitation.",
+        "description": "The User is not told.",
+        "operationId": "cancel_club_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Book club without it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not one of its Organisers, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours, or no such invitation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/book-clubs/{id}/organisers/{user_id}": {
+      "put": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Make someone in a Book club one of its Organisers.",
+        "description": "They need the Organiser permission.",
+        "operationId": "add_club_organiser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Book club as it now is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not one of its Organisers, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours, or they are not in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "They are not an Organiser (`not_an_organiser`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Stop someone organising a Book club.",
+        "description": "They stay in it. For an Admin, or for the Organiser themselves.",
+        "operationId": "remove_club_organiser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Book club as it now is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookClub"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an Admin removes another Organiser, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours, or they are not in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "You are its last Organiser (`last_organiser`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/book-clubs/{id}/people/{user_id}": {
+      "delete": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Leave a Book club, or remove someone from it.",
+        "description": "Their Answers to Meetings to come go with them.",
+        "operationId": "remove_from_book_club",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id; your own to leave",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gone from the club"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not yours to remove, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours, or they are not in it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "You are its last Organiser (`last_organiser`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
       }
     },
     "/discord/birthdays": {
@@ -7883,11 +9298,11 @@
           "libraries"
         ],
         "summary": "List the Libraries.",
-        "description": "Every User's Library, yours included.",
+        "description": "Yours, and those of your Circle.",
         "operationId": "list_libraries",
         "responses": {
           "200": {
-            "description": "Every Library, oldest first",
+            "description": "Those Libraries, oldest first",
             "content": {
               "application/json": {
                 "schema": {
@@ -8863,6 +10278,289 @@
           },
           "422": {
             "description": "Neither field, `null`, an unknown language, or a name that is empty, too long or containing control characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/club-invitations": {
+      "get": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "List the Book clubs that invite you.",
+        "description": "Oldest invitation first.",
+        "operationId": "list_own_club_invitations",
+        "responses": {
+          "200": {
+            "description": "Your pending Club invitations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubInvitation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/club-invitations/{id}/accept": {
+      "post": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Accept a Club invitation.",
+        "description": "You join the club, and everyone in it may see your Library from then on.",
+        "operationId": "accept_club_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Joined"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No invitation to this club",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/me/club-invitations/{id}/decline": {
+      "post": {
+        "tags": [
+          "book clubs"
+        ],
+        "summary": "Decline a Club invitation.",
+        "description": "Nobody is told.",
+        "operationId": "decline_club_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Book club id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Declined"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No invitation to this club",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14716,12 +16414,12 @@
         "tags": [
           "meetings"
         ],
-        "summary": "List every Meeting.",
+        "summary": "List the Meetings of your Book clubs.",
         "description": "Upcoming ones (not started yet) soonest first, then past ones newest first.\nCancelled Meetings keep their place.",
         "operationId": "list_meetings",
         "responses": {
           "200": {
-            "description": "Every Meeting",
+            "description": "The Meetings of your Book clubs",
             "content": {
               "application/json": {
                 "schema": {
@@ -14832,7 +16530,17 @@
             }
           },
           "403": {
-            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "description": "Not an Organiser of the club, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Book club of yours",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15057,7 +16765,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "description": "Not an Organiser of its club, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15177,7 +16885,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "description": "Not an Organiser of its club, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15511,7 +17219,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "description": "Not an Organiser of its club, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15671,7 +17379,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "description": "Not an Organiser of its club, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15793,7 +17501,7 @@
             }
           },
           "403": {
-            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "description": "Not an Organiser of its club, or a cookie-authenticated call without the web Origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17688,7 +19396,7 @@
           "users"
         ],
         "summary": "List the Users who can be named.",
-        "description": "Every User with a display name, you included, sorted by name.",
+        "description": "You and your Circle, those with a display name, sorted by name.",
         "operationId": "list_user_names",
         "responses": {
           "200": {
@@ -18232,6 +19940,214 @@
           }
         ]
       }
+    },
+    "/users/{id}/organiser": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Make a User an Organiser.",
+        "description": "They may then create Book clubs.",
+        "operationId": "grant_organiser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "They are an Organiser"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Admin, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No User with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Stop a User being an Organiser.",
+        "description": "They stay in their Book clubs and no longer organise any. An Admin is always\none.",
+        "operationId": "revoke_organiser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "They are not an Organiser"
+          },
+          "400": {
+            "description": "A parameter could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An Admin is always one, or a cookie-authenticated call without the web Origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No User with this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too slow (`timeout`), or no database connection was free (`unavailable`, with Retry-After)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -18457,6 +20373,36 @@
             ],
             "format": "date-time",
             "description": "The last edit, when it came after the first publication."
+          }
+        }
+      },
+      "AdminBookClub": {
+        "type": "object",
+        "description": "One Book club, as an Admin overseeing them sees it.",
+        "required": [
+          "id",
+          "name",
+          "people",
+          "organisers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organisers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty for a club left without one, which an Admin then appoints."
+          },
+          "people": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -19187,6 +21133,95 @@
           }
         }
       },
+      "BookClub": {
+        "type": "object",
+        "description": "One Book club in detail.",
+        "required": [
+          "id",
+          "name",
+          "joined",
+          "organiser",
+          "can_manage",
+          "people",
+          "invitations"
+        ],
+        "properties": {
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether you may rename or delete it and manage its people: an Organiser\nof it, or an Admin."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingInvitation"
+            },
+            "description": "Empty unless you may manage it."
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "Whether you are in it. False only for an Admin managing it."
+          },
+          "name": {
+            "type": "string"
+          },
+          "organiser": {
+            "type": "boolean",
+            "description": "Whether you are one of its Organisers."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPerson"
+            },
+            "description": "By display name."
+          }
+        }
+      },
+      "BookClubName": {
+        "type": "object",
+        "description": "A Book club's name, as typed.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BookClubSummary": {
+        "type": "object",
+        "description": "One of your Book clubs, in a list.",
+        "required": [
+          "id",
+          "name",
+          "people",
+          "organiser"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organiser": {
+            "type": "boolean",
+            "description": "Whether you are one of its Organisers."
+          },
+          "people": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many Users are in it."
+          }
+        }
+      },
       "BorrowedLoan": {
         "type": "object",
         "description": "A Loan in which a User lent you a book, whichever of you recorded it.\nNothing of their Library comes with it but the Edition.",
@@ -19293,6 +21328,79 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "ClubInvitation": {
+        "type": "object",
+        "description": "A Book club asking you to join, and who you would share your Library with.",
+        "required": [
+          "club_id",
+          "club_name",
+          "people"
+        ],
+        "properties": {
+          "club_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "club_name": {
+            "type": "string"
+          },
+          "invited_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null if they have since been removed."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The display names of everyone in it."
+          }
+        }
+      },
+      "ClubPerson": {
+        "type": "object",
+        "description": "One User in a Book club.",
+        "required": [
+          "user",
+          "organiser",
+          "allowed_to_organise"
+        ],
+        "properties": {
+          "allowed_to_organise": {
+            "type": "boolean",
+            "description": "Whether they may be made an Organiser of it."
+          },
+          "organiser": {
+            "type": "boolean"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ClubUser"
+          }
+        }
+      },
+      "ClubUser": {
+        "type": "object",
+        "description": "A User named in a Book club.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null until they have chosen one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -19984,16 +22092,19 @@
           "commands_enabled",
           "reactions_enabled",
           "birthdays_enabled",
-          "songs_enabled",
-          "book_club_enabled"
+          "songs_enabled"
         ],
         "properties": {
           "birthdays_enabled": {
             "type": "boolean"
           },
-          "book_club_enabled": {
-            "type": "boolean",
-            "description": "Whether Meeting posts are on."
+          "book_club_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Whether Meeting posts are on.\nThe one Book club whose Meetings are posted here; null for none."
           },
           "commands_enabled": {
             "type": "boolean",
@@ -20695,6 +22806,7 @@
           "id",
           "email",
           "role",
+          "organiser",
           "language"
         ],
         "properties": {
@@ -20722,6 +22834,10 @@
           "language": {
             "$ref": "#/components/schemas/Language",
             "description": "What Shelf writes to them in; French until they choose."
+          },
+          "organiser": {
+            "type": "boolean",
+            "description": "Whether they may create Book clubs. Every Admin may."
           },
           "role": {
             "$ref": "#/components/schemas/Role"
@@ -20751,7 +22867,7 @@
                 "items": {
                   "$ref": "#/components/schemas/MeetingAnswer"
                 },
-                "description": "Users without an Answer, for an Admin only."
+                "description": "Users without an Answer, for an Organiser of its club only."
               },
               "not_going": {
                 "type": "array",
@@ -20774,7 +22890,7 @@
         "properties": {
           "set_by_admin": {
             "type": "boolean",
-            "description": "Whether an Admin set this Answer last."
+            "description": "Whether an Organiser set this Answer last."
           },
           "user": {
             "$ref": "#/components/schemas/Attendee"
@@ -20829,6 +22945,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "MeetingClub": {
+        "type": "object",
+        "description": "The Book club a Meeting is for.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "MeetingReference": {
         "oneOf": [
@@ -20918,11 +23051,17 @@
         "description": "A Meeting as the list shows it.",
         "required": [
           "id",
+          "club",
+          "can_manage",
           "starts_at",
           "references",
           "counts"
         ],
         "properties": {
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether you organise its club, and so may write it."
+          },
           "cancelled_at": {
             "type": [
               "string",
@@ -20930,6 +23069,9 @@
             ],
             "format": "date-time",
             "description": "Set once the Meeting is called off, for good."
+          },
+          "club": {
+            "$ref": "#/components/schemas/MeetingClub"
           },
           "counts": {
             "$ref": "#/components/schemas/AnswerCounts"
@@ -21144,6 +23286,20 @@
         },
         "additionalProperties": false
       },
+      "NewClubInvitation": {
+        "type": "object",
+        "description": "Whom to invite.",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewEmail": {
         "type": "object",
         "required": [
@@ -21209,9 +23365,15 @@
       "NewMeeting": {
         "type": "object",
         "required": [
+          "club_id",
           "starts_at"
         ],
         "properties": {
+          "club_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Book club it is for, which you organise."
+          },
           "description": {
             "type": [
               "string",
@@ -21689,6 +23851,23 @@
         ],
         "description": "A Loan in the shape of whoever asked: its lender's or its borrower's."
       },
+      "PendingInvitation": {
+        "type": "object",
+        "description": "A Club invitation nobody has answered yet.",
+        "required": [
+          "user",
+          "invited_at"
+        ],
+        "properties": {
+          "invited_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ClubUser"
+          }
+        }
+      },
       "PersonReading": {
         "type": "object",
         "description": "Another User and what they are reading.",
@@ -21840,6 +24019,9 @@
           "quote_text",
           "meeting_cancelled",
           "meeting_started",
+          "already_in_club",
+          "not_an_organiser",
+          "last_organiser",
           "mobile_session_required",
           "loan_open",
           "loan_needs_ownership",
@@ -23018,12 +25200,13 @@
             ],
             "description": "Not nullable."
           },
-          "book_club_enabled": {
+          "book_club_id": {
             "type": [
-              "boolean",
+              "string",
               "null"
             ],
-            "description": "Whether Meeting posts are on. Not nullable."
+            "format": "uuid",
+            "description": "`null` posts no Meetings."
           },
           "commands_enabled": {
             "type": [
@@ -23290,6 +25473,7 @@
           "id",
           "email",
           "role",
+          "organiser",
           "created_at",
           "disabled",
           "awaiting_sign_in"
@@ -23320,6 +25504,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "organiser": {
+            "type": "boolean",
+            "description": "Whether they may create Book clubs. Every Admin may."
           },
           "role": {
             "$ref": "#/components/schemas/Role"

@@ -1,6 +1,7 @@
 //! The limits the apps copy (`LIMITS` in `@shelf/shared`): `rule-examples.json` holds both sides to
 //! them. A limit no app copies stays with its module.
 
+pub(crate) const BOOK_CLUB_NAME_CHARS: usize = 60;
 pub(crate) const TITLE_CHARS: usize = 500;
 pub(crate) const NAME_CHARS: usize = 500;
 pub(crate) const COVER_URL_BYTES: usize = 2_048;
@@ -42,6 +43,7 @@ mod tests {
         ))
         .expect("rule-examples.json parses");
         let limits = json!({
+            "bookClubName": BOOK_CLUB_NAME_CHARS,
             "title": TITLE_CHARS,
             "name": NAME_CHARS,
             "coverUrlBytes": COVER_URL_BYTES,

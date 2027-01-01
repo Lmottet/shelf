@@ -1,10 +1,10 @@
 {
-  "title": "The group",
+  "title": "Circle",
   "search": "Does anyone have this? Title, author or ISBN",
   "searchHint": "Who has it? Title, author, ISBN",
   "results": "Books found",
   "more": "These are the first {{count}} books. Type more to narrow them.",
-  "nothing": "Nobody has that book.",
+  "nothing": "Nobody in your circle has that book.",
   "clear": "Clear search",
   "you": "You",
   "aMember": "A member",
@@ -12,7 +12,9 @@
   "lent": "lent",
   "readingNow": "Reading now",
   "members": "Members",
-  "alone": "No other member yet.",
+  "alone": "Nobody else in your circle yet.",
   "found_one": "{{count}} book found",
-  "found_other": "{{count}} books found"
+  "found_other": "{{count}} books found",
+  "noClub": "Your circle is the people in a book club with you. You’re not in one yet.",
+  "toClubs": "See book clubs"
 }

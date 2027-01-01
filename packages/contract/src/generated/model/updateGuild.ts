@@ -15,10 +15,10 @@ export interface UpdateGuild {
      */
   birthdays_enabled?: boolean | null;
   /**
-     * Whether Meeting posts are on. Not nullable.
+     * `null` posts no Meetings.
      * @nullable
      */
-  book_club_enabled?: boolean | null;
+  book_club_id?: string | null;
   /**
      * Whether fun slash commands are on. Not nullable.
      * @nullable

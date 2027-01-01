@@ -153,6 +153,9 @@ async fn signing_in_and_writing_notes_logs_no_personal_data(pool: PgPool) {
     let (status, lent) = api(&app, "POST", "/me/library/items", Some(&bearer), Some(body)).await;
     assert_eq!(status, 201, "{lent}");
     let path = format!("/me/library/items/{}/loans", lent["id"].as_str().unwrap());
+    // A borrower is in the lender’s Circle; the Google sign-in above joined no club.
+    let lender_id = me["id"].as_str().unwrap().parse().unwrap();
+    join_test_club(&app, lender_id, false).await;
     let body = json!({ "borrower_id": them["id"] });
     let (status, loan) = api(&app, "POST", &path, Some(&bearer), Some(body)).await;
     assert_eq!(status, 201, "{loan}");

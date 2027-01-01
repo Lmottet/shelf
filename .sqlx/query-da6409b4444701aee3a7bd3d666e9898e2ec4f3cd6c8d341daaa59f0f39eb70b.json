@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE book_club_people SET organiser = false WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "da6409b4444701aee3a7bd3d666e9898e2ec4f3cd6c8d341daaa59f0f39eb70b"
+}

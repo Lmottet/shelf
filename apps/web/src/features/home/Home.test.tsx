@@ -31,6 +31,8 @@ function aMeeting(changes: Partial<MeetingSummary> = {}): MeetingSummary {
     starts_at: startsAt,
     counts: { going: 0, not_going: 0 } as MeetingSummary['counts'],
     references: [],
+    club: { id: 'c1', name: 'Les mardis' },
+    can_manage: false,
     ...changes,
   };
 }
@@ -74,7 +76,7 @@ describe('Home', () => {
     expect(await screen.findByText('Your next read starts here.')).toBeVisible();
     expect(screen.getAllByRole('link', { name: 'Add a book' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('region', { name: 'Your reading' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Book club' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Les mardis' })).not.toBeInTheDocument();
   });
 
   it('leads to My library when nothing is being read', async () => {

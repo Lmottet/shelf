@@ -193,7 +193,8 @@ pub(crate) async fn return_loan(u: &Users, bearer: &str, loan: &str) {
 // ---- Meetings ------------------------------------------------------------------
 
 /// A new Meeting with this body, announced by the Admin.
-pub(crate) async fn create_meeting(u: &Users, body: Value) -> Value {
+pub(crate) async fn create_meeting(u: &Users, mut body: Value) -> Value {
+    body["club_id"] = crate::support::TEST_CLUB.into();
     expect(201, u, "POST", "/meetings", &u.admin, Some(body)).await
 }
 

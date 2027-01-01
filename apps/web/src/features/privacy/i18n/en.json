@@ -6,7 +6,7 @@
   "responsible": "The Hexbound administrators are responsible for the data. To contact them:",
   "data": {
     "title": "What is collected",
-    "list": "The email address, and with Google sign-in the account identifier and profile name. What members add: display name, books, reading history, notes, loans and answers to meetings, as well as the Discord account if linked. Birthdays given to the Discord bot. Technical data needed for sign-in, security and fixing failures."
+    "list": "The email address, and with Google sign-in the account identifier and profile name. What members add: display name, books, reading history, notes, loans, book clubs and answers to meetings, as well as the Discord account if linked. Birthdays given to the Discord bot. Technical data needed for sign-in, security and fixing failures."
   },
   "purpose": {
     "title": "Why",
@@ -14,7 +14,7 @@
   },
   "access": {
     "title": "Who has access",
-    "members": "Members see everything in each other’s libraries, notes included, except reading times and the history of your readings and progress, which only you see. They do see where you are in a book and when you finished it. Email addresses are not shown to other members. Some of it may appear on Discord, and the display name on the public blog.",
+    "members": "The people in a book club with you see everything in your library, notes included, except reading times and the history of your readings and progress, which only you see. They do see where you are in a book and when you finished it. Nor do they see your email address. Book club organisers see every member’s display name, to invite them. Some of it may appear on Discord, and the display name on the public blog.",
     "providers": "Providers process data for the service: Render, Neon, Cloudflare, Google, GitHub, Sentry, Anthropic, Discord and Expo. Some are American, so data may leave the European Union."
   },
   "retention": {

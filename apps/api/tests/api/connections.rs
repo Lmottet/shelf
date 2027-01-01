@@ -145,6 +145,7 @@ async fn writes_answer_on_a_single_connection(pool: PgPool) {
     call("POST", path, &u.bob, Value::Null, 201).await;
 
     let meeting = json!({
+        "club_id": TEST_CLUB,
         "starts_at": "2030-01-01T18:00:00Z",
         "references": [{ "kind": "series", "id": series }],
     });

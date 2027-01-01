@@ -1,5 +1,5 @@
 //! Libraries: the one collection of Library Items that belongs to a User.
-//! Every signed-in User may read every Library (ADR 0014).
+//! A Library is read by its owner and their Circle (ADR 0019).
 
 use axum::extract::State;
 use serde::Serialize;
@@ -78,8 +78,8 @@ pub(crate) enum Scope {
     Of(UserId),
 }
 
-/// The single read path for Libraries. `viewer` only says which is their own,
-/// and which one [`Scope::Own`] is after.
+/// The single read path for Libraries, and so the gate on them: only those of
+/// `viewer` and their Circle are found (ADR 0019).
 pub(crate) async fn read(
     db: &PgPool,
     viewer: UserId,
@@ -96,11 +96,13 @@ pub(crate) async fn read(
                   u.id AS owner_id, u.display_name::text AS display_name
            FROM libraries l
            JOIN users u ON u.id = l.user_id
-           WHERE ($1::uuid IS NULL OR l.id = $1)
+           WHERE in_circle($3, u.id)
+             AND ($1::uuid IS NULL OR l.id = $1)
              AND ($2::uuid IS NULL OR l.user_id = $2)
            ORDER BY l.created_at, l.id"#,
         id,
         owner.map(UserId::get),
+        viewer.get(),
     )
     .fetch_all(db)
     .await?;
@@ -180,14 +182,14 @@ pub(crate) async fn get_own(
 
 /// List the Libraries.
 ///
-/// Every User's Library, yours included.
+/// Yours, and those of your Circle.
 #[utoipa::path(
     get,
     operation_id = "list_libraries",
     path = "/libraries",
     tag = "libraries",
     responses(
-        (status = 200, description = "Every Library, oldest first", body = Vec<Library>),
+        (status = 200, description = "Those Libraries, oldest first", body = Vec<Library>),
     )
 )]
 pub(crate) async fn directory(

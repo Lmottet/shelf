@@ -102,7 +102,7 @@ export function BookPage() {
   return (
     // What "Actions" is placed against on a phone, in the row of the way back.
     <div className='relative'>
-      <WithBeside parent={libraryId ? 'group' : 'library'}>
+      <WithBeside parent={libraryId ? 'circle' : 'library'}>
         {/* Not a container on a phone, which would keep "Actions" inside it. */}
         <div key={editionId} className='w-full min-w-0 sm:@container'>
           <Loaded query={edition} isOneThing>

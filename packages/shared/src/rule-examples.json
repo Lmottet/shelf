@@ -1,6 +1,7 @@
 {
   "about": "Rules the API enforces and @shelf/shared copies. Both test suites run these: apps/api (rule_examples.rs) and me.test.ts, isbn.test.ts; the push channels, wording.rs and club.test.ts; scrubbed error text, report.rs and error-report.test.ts; limits, limits.rs and limits.test.ts. Change a rule by changing its examples first.",
   "limits": {
+    "bookClubName": 60,
     "title": 500,
     "name": 500,
     "coverUrlBytes": 2048,

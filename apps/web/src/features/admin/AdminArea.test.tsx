@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { adminCatalogueReads, adminPages } from '@/test/admin-pages';
 import { aMe, aProblem, meHandler } from '@/test/api';
 import { aPost, postReads } from '@/test/blog';
+import { adminClubReads } from '@/test/clubs';
 import { itemsHandler } from '@/test/library';
-import { adminMeetingReads } from '@/test/meetings';
 import { memberPages, noDiscordLink } from '@/test/member-pages';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
@@ -15,11 +15,11 @@ const asMember = () => meHandler(aMe({ language: 'en', role: 'member' }));
 const en = { languages: ['en'] };
 
 beforeEach(() => {
-  server.use(...adminMeetingReads(), ...postReads(() => [aPost()]));
+  server.use(...adminClubReads(), ...postReads(() => [aPost()]));
 });
 
 const places = [
-  { name: 'Meetings', path: '/admin/meetings' },
+  { name: 'Book clubs', path: '/admin/clubs' },
   { name: 'Blog', path: '/admin/blog' },
   { name: 'Catalogue', path: '/admin/catalogue' },
   { name: 'Members', path: '/admin/members' },
@@ -50,14 +50,14 @@ const hrefs = (links: HTMLElement[]) => links.map((link) => [link.textContent, l
 const linksIntoAdmin = () => screen.queryAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('/admin'));
 
 describe('entering and leaving Admin mode', () => {
-  it('goes from Profile to the Meetings, and “Leave” back to the member pages', async () => {
+  it('goes from Profile to the Book clubs, and “Leave” back to the member pages', async () => {
     server.use(asAdmin(), noDiscordLink());
     const { router, user } = renderApp('/profile', en);
 
     await user.click(await screen.findByRole('link', { name: 'Admin mode' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Meetings' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/meetings');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Book clubs' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/clubs');
 
     await follow(user, 'Navigation', 'Leave');
 
@@ -95,7 +95,7 @@ describe('the Admin navigation', () => {
   });
 
   it.each([
-    ['/admin/meetings/new', 'Meetings'],
+    ['/admin/clubs', 'Book clubs'],
     ['/admin/blog', 'Blog'],
     ['/admin/catalogue/tags', 'Catalogue'],
     ['/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1', 'Catalogue'],
@@ -129,7 +129,7 @@ describe('every Admin address', () => {
   });
 
   it.each([
-    ['/admin', '/admin/meetings', 'Meetings'],
+    ['/admin', '/admin/clubs', 'Book clubs'],
     ['/admin/catalogue', '/admin/catalogue/books', 'Catalogue'],
   ])('%s redirects to %s', async (path, to, title) => {
     server.use(asAdmin());
@@ -172,7 +172,7 @@ describe('the tabs of the Catalogue', () => {
 const generatedIds = /radix-[^"]+|_r_[0-9a-z]+_/g;
 
 describe('a User who is not an Admin', () => {
-  it.each(['/admin', '/admin/catalogue', '/admin/meetings', '/admin/discord/songs', '/admin/nope', ...adminPages.map(({ path }) => path)])(
+  it.each(['/admin', '/admin/catalogue', '/admin/clubs', '/admin/discord/songs', '/admin/nope', ...adminPages.map(({ path }) => path)])(
     'finds nothing at %s, as at a wrong address',
     async (path) => {
       server.use(asMember());
@@ -193,7 +193,7 @@ describe('a User who is not an Admin', () => {
 describe('signing in on the way to an Admin address', () => {
   it.each([
     // Google returns to an address the API accepts, else to `/`.
-    ['/admin', '/admin', '/admin/meetings'],
+    ['/admin', '/admin', '/admin/clubs'],
     ['/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1', '/', '/admin/catalogue/authors/01936f7e-0000-7000-8000-0000000000a1'],
   ])('brings an Admin back from %s', async (path, fromGoogle, arrival) => {
     server.use(meHandler(aProblem(401, 'unauthenticated')));

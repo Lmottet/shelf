@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT organiser FROM book_club_people WHERE club_id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "organiser",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "book_club_people",
+            "name": "organiser"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a1478ff9b983543b86ab703a4b30eebcbbe3609f9b2955400217723d29096f14"
+}

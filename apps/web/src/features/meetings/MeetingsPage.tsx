@@ -7,11 +7,13 @@ import type { MeetingSummary } from '@shelf/contract/model';
 import { useOpenFromList } from '@/capabilities/navigation/beside/use-open-from-list';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
+import { useClubs } from '@/domain/club/queries';
 import { byWhen } from '@/domain/meeting/meeting';
 import { useMeetings } from '@/domain/meeting/queries';
 
 import { MeetingCard } from './MeetingCard';
 import { MeetingsBeside } from './MeetingsBeside';
+import { MyClubs } from './MyClubs';
 
 interface ListProps {
   meetings: readonly MeetingSummary[];
@@ -51,14 +53,23 @@ function Sections({ meetings }: Readonly<{ meetings: readonly MeetingSummary[] }
   );
 }
 
-/** When the book club meets, what it reads, and whether you are going. */
+/** When your book clubs meet, what they read, whether you are going; and the clubs. */
 export function MeetingsPage() {
   const { t } = useTranslation('meetings');
   const meetings = useMeetings();
+  // In no club, there is no Meeting to wait for: the clubs say what to do.
+  const isInNone = useClubs().data?.length === 0;
   return (
-    <div className='flex w-full max-w-3xl flex-col gap-10'>
+    <div className='flex w-full flex-col gap-8'>
       <PageTitle>{t('title')}</PageTitle>
-      <Loaded query={meetings}>{(found) => <Sections meetings={found} />}</Loaded>
+      <div className='grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]'>
+        {isInNone ? null : (
+          <div className='flex min-w-0 flex-col gap-10'>
+            <Loaded query={meetings}>{(found) => <Sections meetings={found} />}</Loaded>
+          </div>
+        )}
+        <MyClubs />
+      </div>
     </div>
   );
 }

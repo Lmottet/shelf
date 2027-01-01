@@ -1,4 +1,4 @@
-//! What the group is reading now: the other Users' books whose Reading status is
+//! What a Circle is reading now: its other Users' books whose Reading status is
 //! `reading`, by person, the most recently active first, with no dates.
 //!
 //! It only composes other modules' reads: `items` says which books are being

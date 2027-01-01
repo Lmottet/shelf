@@ -25,5 +25,13 @@
     "books_other": "livres cette année",
     "pages_one": "page cette année",
     "pages_other": "pages cette année"
+  },
+  "invitation": {
+    "titleBy": "{{name}} t’invite dans {{club}}",
+    "title": "Tu as une invitation pour {{club}}",
+    "people": "Avec : {{names}}",
+    "opens": "Si tu rejoins ce club, toutes ses personnes verront ta bibliothèque : livres, lectures, notes et citations. Tes temps de lecture restent à toi.",
+    "accept": "Rejoindre",
+    "decline": "Refuser"
   }
 }

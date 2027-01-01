@@ -13,7 +13,6 @@
   "reactionsEnabled": "Réactions",
   "birthdaysEnabled": "Anniversaires",
   "songsEnabled": "Chansons au hasard",
-  "bookClubEnabled": "Club de lecture",
   "channel": "Salon des publications programmées",
   "noChannel": "Aucun salon",
   "savedChannel": "Salon enregistré",
@@ -104,5 +103,7 @@
     "bodyRequired": "Entre un message.",
     "bodyTooLong": "Le message fait 2 000 caractères au maximum.",
     "deleteTitle": "Supprimer l’anniversaire de {{name}} ?"
-  }
+  },
+  "bookClub": "Club dont les rencontres sont publiées",
+  "noBookClub": "Aucun"
 }

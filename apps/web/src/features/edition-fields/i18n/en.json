@@ -12,5 +12,5 @@
   "removeSeries": "Remove from {{name}}",
   "removeFromSeries": "Remove from the series",
   "removeSeriesTitle": "Remove from {{name}}?",
-  "removeSeriesDescription": "This removes it for everyone in the group."
+  "removeSeriesDescription": "This removes it for everyone."
 }

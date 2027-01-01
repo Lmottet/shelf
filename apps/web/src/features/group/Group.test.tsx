@@ -32,11 +32,11 @@ function searchHandler(found: (text: string) => OwnedEditions) {
 
 const names = () => screen.getAllByRole('listitem').map((item) => item.textContent);
 
-describe('The group', () => {
+describe('Circle', () => {
   it('lists the other members with a name, in alphabetical order', async () => {
     fakeLibrary();
     server.use(librariesHandler());
-    renderApp('/group', en);
+    renderApp('/circle', en);
 
     expect(await screen.findByRole('link', { name: 'Grace' })).toHaveAttribute('href', `/libraries/${graceId}`);
     expect(names().filter((name) => ['Ada', 'Grace', 'Zoé'].includes(name))).toEqual(['Grace', 'Zoé']);
@@ -46,9 +46,9 @@ describe('The group', () => {
   it('says there is no other member yet', async () => {
     fakeLibrary();
     server.use(librariesHandler([aLibrary('Ada', { id: ownId, is_own: true })]));
-    renderApp('/group', en);
+    renderApp('/circle', en);
 
-    expect(await screen.findByText('No other member yet.')).toBeVisible();
+    expect(await screen.findByText('Nobody else in your circle yet.')).toBeVisible();
   });
 
   it('shows what others read, with your mark, and the book opens with their copy', async () => {
@@ -64,7 +64,7 @@ describe('The group', () => {
         },
       ]),
     );
-    renderApp('/group', en);
+    renderApp('/circle', en);
 
     const book = await screen.findByRole('link', { name: 'Piranesi' });
     expect(book).toHaveAttribute('href', `/books/${mine.edition.id}?with=${graceId}`);
@@ -93,7 +93,7 @@ describe('The group', () => {
             : [],
       })),
     );
-    const { user, router } = renderApp('/group', en);
+    const { user, router } = renderApp('/circle', en);
 
     await user.type(await screen.findByRole('searchbox', { name: /Does anyone have this/ }), 'kin');
 
@@ -111,9 +111,9 @@ describe('The group', () => {
       librariesHandler(),
       searchHandler(() => ({ editions: [], more: false })),
     );
-    const { user, router } = renderApp('/group?q=nothing', en);
+    const { user, router } = renderApp('/circle?q=nothing', en);
 
-    expect(await screen.findByText('Nobody has that book.')).toBeVisible();
+    expect(await screen.findByText('Nobody in your circle has that book.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
 
     expect(await screen.findByRole('heading', { name: 'Members' })).toBeVisible();
@@ -125,7 +125,7 @@ describe('The group', () => {
   it('keeps the members when what is being read cannot be loaded', async () => {
     fakeLibrary();
     server.use(librariesHandler(), refusedReadingHandler);
-    renderApp('/group', en);
+    renderApp('/circle', en);
 
     expect(await screen.findByRole('link', { name: 'Grace' })).toBeVisible();
     expect(await screen.findByRole('button', { name: /again/i })).toBeVisible();

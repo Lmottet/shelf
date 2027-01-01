@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS \"id!\" FROM users u\n         LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1\n         WHERE a.going IS NOT DISTINCT FROM $2\n           AND (a.user_id IS NOT NULL\n                OR (u.disabled_at IS NULL\n                    AND EXISTS (SELECT 1 FROM book_club_people p\n                                JOIN meetings m ON m.club_id = p.club_id\n                                WHERE m.id = $1 AND p.user_id = u.id)))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d3b64fb4cd685364723dc650587793b74ee1796ce3a5c687873ac6d424360fc8"
+}

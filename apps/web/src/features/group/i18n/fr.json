@@ -1,10 +1,10 @@
 {
-  "title": "Le groupe",
+  "title": "Cercle",
   "search": "Quelqu’un l’a ? Titre, auteur ou ISBN",
   "searchHint": "Quelqu’un l’a ? Titre, auteur, ISBN",
   "results": "Livres trouvés",
   "more": "Voici les {{count}} premiers livres. Précise ta recherche pour les autres.",
-  "nothing": "Personne n’a ce livre.",
+  "nothing": "Personne dans ton cercle n’a ce livre.",
   "clear": "Effacer la recherche",
   "you": "Toi",
   "aMember": "Un membre",
@@ -12,7 +12,9 @@
   "lent": "prêté",
   "readingNow": "En ce moment",
   "members": "Membres",
-  "alone": "Pas encore d’autre membre.",
+  "alone": "Personne d’autre dans ton cercle pour le moment.",
   "found_one": "{{count}} livre trouvé",
-  "found_other": "{{count}} livres trouvés"
+  "found_other": "{{count}} livres trouvés",
+  "noClub": "Ton cercle, ce sont les personnes qui sont dans un club de lecture avec toi. Tu n’en as pas encore.",
+  "toClubs": "Voir les clubs de lecture"
 }

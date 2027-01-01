@@ -1,6 +1,6 @@
 # Hexbound
 
-A closed space where invited people catalogue the books they own and want and see each other's Libraries, with a book club, a Discord bot and a public blog written by the Admins.
+A closed space where invited people catalogue the books they own and want and see the Libraries of their Circle, with book clubs, a Discord bot and a public blog written by the Admins.
 
 ## The product
 
@@ -19,10 +19,10 @@ A person who has signed in with Google after being invited. Every User has exact
 _Avoid_: Account, customer
 
 **Member**:
-The everyday word for a User as one of the group, Admins included, in copy and page docs. In code, `member` is the role of a User who is not an Admin.
+The everyday word for a User, Admins included, in copy and page docs. It does not mean being in a Book club. In code, `member` is the role of a User who is not an Admin.
 
 **Admin**:
-A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people, manages Tags and organises Meetings. Cannot be removed through the app.
+A User with the admin role; there are at most two, with equal powers. Writes the Blog Posts, invites people into Hexbound, manages Tags, is always an Organiser, and can rename or delete any Book club and say who is in it and who organises it, though not see its Meetings unless in it. Cannot be removed through the app.
 _Avoid_: Owner, superuser
 
 **Disabled**:
@@ -42,13 +42,13 @@ A Google sign-in that has started but not finished. Lives for minutes and can be
 _Avoid_: Pre-login session
 
 **Invitation**:
-An email address an Admin has allowed to join.
+An email address an Admin has allowed to join Hexbound.
 _Avoid_: Invite code, signup
 
 ## Library
 
 **Library**:
-The one collection of Library Items that belongs to a User. Every User can see it, with everything in it but its Sittings and the history of its Readings and Progress entries.
+The one collection of Library Items that belongs to a User. Every User in its owner's Circle can see it, with everything in it but its Sittings and the history of its Readings and Progress entries.
 _Avoid_: Collection, shelf, bookcase
 
 **Edition**:
@@ -79,7 +79,7 @@ _Avoid_: Wanted list, to-buy
 Said of a Library Item the User has or had in hand without owning it, from another person or a public library. It stays in the Library after it goes back.
 
 **Loan**:
-A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User or just a name. Between two Users, either records it, naming the other, and it shows on both sides at once. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed. Visible with the Library, the other person's name included.
+A book passing from one person to another for a while: lent from an owned Library Item, or received as a borrowed one. The other person is another User, who must be in the Circle of whoever records it, or just a name. It stays between two Users who stop sharing a Book club. Between two Users, either records it, naming the other, and it shows on both sides at once. It ends when the book is returned; a Library Item keeps its past Loans and is in at most one open one, whether its owner recorded it or another User lent it and the item is linked as borrowed. Visible with the Library, the other person's name included.
 _Avoid_: Lending, borrowing (as nouns)
 
 **Format**:
@@ -138,16 +138,32 @@ _Avoid_: Tag request
 
 ## Book club
 
+**Book club**:
+A named set of Users who meet around books. There can be many, and a User is in none, one or several. A User joins one only by accepting a Club invitation, and can leave it.
+_Avoid_: Group, club on its own in code and docs
+
+**Organiser**:
+A User whom an Admin has allowed to create Book clubs; every Admin is one. An Organiser runs only the Book clubs they organise (their name, who is in them, their Meetings) and is in each of them. Creating a Book club makes its creator its first Organiser, and a Book club can have several.
+_Avoid_: Owner, moderator, host
+
+**Club invitation**:
+An Organiser's request that an existing User join their Book club, which that User accepts or not. It never lets anyone into Hexbound: that is an Invitation.
+_Avoid_: Invitation on its own, join request
+
+**Circle**:
+The other Users who are in at least one Book club with a User. It is mutual, and does not pass on: two Users who each share a Book club with a third, but none with each other, are not in each other's Circle. What is in a User's Library is seen by them and their Circle only.
+_Avoid_: Group, friends, network
+
 **Meeting**:
-A book club gathering organised by an Admin, open to every User, at a set time and optionally a place, an online link and the books it discusses. Can be cancelled, which keeps it in the club's history.
+A gathering of one Book club, organised by one of its Organisers, open to every User in that Book club, at a set time and optionally a place, an online link and the books it discusses. Can be cancelled, which keeps it in the club's history.
 _Avoid_: Event, session, club
 
 **Answer**:
-A User's reply to a Meeting: going or not going. A User with no Answer has not replied. An Admin can set or change anyone's Answer.
+A User's reply to a Meeting: going or not going. A User with no Answer has not replied. An Organiser of the Book club can set or change anyone's Answer.
 _Avoid_: RSVP, attendance, registration
 
 **Answer request**:
-A notification asking a User who has not answered a Meeting yet whether they are going. Sent a few times as the Meeting approaches.
+A notification asking a User of the Meeting's Book club who has not answered it yet whether they are going. Sent a few times as the Meeting approaches.
 _Avoid_: Nudge, RSVP reminder
 
 **Reminder**:
@@ -171,7 +187,7 @@ _Avoid_: Cover (that belongs to an Edition), banner
 ## Discord
 
 **Guild**:
-A Discord server that the Hexbound bot is in, or has been in. Its settings are its own: which fun features and book club posts are on, and its post channel, where the bot writes what it posts on its own.
+A Discord server that the Hexbound bot is in, or has been in. Its settings are its own: which fun features are on, which Book club's Meetings it posts, if any, and its post channel, where the bot writes what it posts on its own.
 _Avoid_: Server, Discord server
 
 **Reaction**:
@@ -207,7 +223,7 @@ A Birthday or a random Song that the bot posts on its own, at a set time, in a G
 _Avoid_: Scheduled message, announcement
 
 **Meeting post**:
-A message the bot posts in a Guild's post channel about a Meeting: when it is announced, changed or cancelled, and the evening before it. Only in Guilds that have book club posts switched on. Names no one, pings no one, and does not replace the notifications Users get in the app.
+A message the bot posts in a Guild's post channel about a Meeting: when it is announced, changed or cancelled, and the evening before it. Only in the Guilds that post that Meeting's Book club. Names no one, pings no one, and does not replace the notifications Users get in the app.
 _Avoid_: Meeting announcement, event post
 
 **Discord link**:
@@ -219,7 +235,7 @@ A `/link` that has been asked for and not yet confirmed. Carries a one-time web 
 _Avoid_: Link token, pairing code
 
 **Library command**:
-A slash command that answers a question about Libraries (who owns a book, what a member is reading, what is on their Wishlist), for a User with a Discord link. Answers in the channel.
+A slash command that answers a question about Libraries (who owns a book, what a member is reading, what is on their Wishlist), for a User with a Discord link, about that User's Circle. Answers in the channel.
 _Avoid_: Query, lookup
 
 ## Mascot

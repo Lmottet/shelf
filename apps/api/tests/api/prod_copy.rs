@@ -34,6 +34,7 @@ const SCRUBBED: &[(&str, &str)] = &[
     ("meetings", "place"),
     ("meetings", "link"),
     ("meetings", "description"),
+    ("book_clubs", "name"),
     ("discord_links", "discord_name"),
     ("discord_link_requests", "discord_name"),
 ];
@@ -278,6 +279,8 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
          VALUES ('00000000-0000-7000-8000-00000000000b', now(), 'REAL address',
                  'https://example.test/REAL', 'REAL plans',
                  '00000000-0000-7000-8000-000000000001', now(), now(), now());
+         INSERT INTO book_clubs (id, name, created_at, updated_at)
+         VALUES ('00000000-0000-7000-8000-00000000000c', 'REAL readers', now(), now());
          INSERT INTO discord_links (user_id, discord_id, discord_name, created_at)
          VALUES ('00000000-0000-7000-8000-000000000002', 2, 'REAL handle', now()),
                 ('00000000-0000-7000-8000-000000000001', 3, 'Kept handle', now());

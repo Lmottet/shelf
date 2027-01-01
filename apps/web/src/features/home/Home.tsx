@@ -19,6 +19,7 @@ import { useMeetings } from '@/domain/meeting/queries';
 import { SittingTimer } from '@/features/library-item/SittingTimer';
 import { useQuietLines } from '@/libs/quiet-lines';
 
+import { ClubInvitations } from './ClubInvitations';
 import { MeetingCard, MeetingPeek } from './NextMeeting';
 import { Numbers } from './Numbers';
 import { ReadingCard } from './ReadingCard';
@@ -115,7 +116,7 @@ function NoBooks({ isLibraryEmpty }: Readonly<{ isLibraryEmpty: boolean }>) {
   );
 }
 
-/** Log where you are, see when the book club meets next, and how your own reading goes. */
+/** Log where you are, see when your book clubs meet next, and how your own reading goes. */
 export function Home() {
   const { t } = useTranslation('home');
   const items = useOwnItems();
@@ -134,6 +135,7 @@ export function Home() {
         <PageTitle documentTitle={t('title')}>{t('heading')}</PageTitle>
         {peeked && books.length > 0 ? <MeetingPeek meeting={peeked} /> : null}
       </div>
+      <ClubInvitations />
       {away && items.data ? <AwayTimer sitting={away} /> : null}
       <Loaded query={items}>
         {(held) =>

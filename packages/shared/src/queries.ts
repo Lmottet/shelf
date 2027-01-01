@@ -279,6 +279,20 @@ export const loanKeys = {
 type MeetingListKey = DataTag<readonly ['meetings', 'list'], MeetingSummary[], ApiError>;
 type MeetingDetailKey = DataTag<readonly ['meetings', 'detail', string], Meeting, ApiError>;
 
+/** Cache keys for Book clubs. */
+export const clubKeys = {
+  /** Your Book clubs (`GET /book-clubs`). */
+  list: () => ['clubs', 'list'] as const,
+  /** One Book club (`GET /book-clubs/{id}`). */
+  detail: (id: string) => ['clubs', 'detail', id] as const,
+  /** Whom to invite (`GET /book-clubs/{id}/invitable`). */
+  invitable: (id: string) => ['clubs', 'invitable', id] as const,
+  /** Those inviting you (`GET /me/club-invitations`). */
+  invitations: () => ['clubs', 'invitations'] as const,
+  /** Every Book club (`GET /admin/book-clubs`, Admins). */
+  admin: () => ['clubs', 'admin'] as const,
+};
+
 /** Cache keys for Meetings. */
 export const meetingKeys = {
   /** Prefix of every query about Meetings. */

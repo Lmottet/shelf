@@ -78,6 +78,10 @@ SET place       = CASE WHEN place IS NOT NULL THEN 'redacted' END,
     link        = CASE WHEN link IS NOT NULL THEN 'https://example.invalid/' END,
     description = CASE WHEN description IS NOT NULL THEN 'redacted' END;
 
+-- A Book club's name can say who meets, or where.
+UPDATE book_clubs
+SET name = 'redacted';
+
 -- A Link request is a live address. A Discord link names a real person, so only
 -- the kept Users' stay.
 DELETE FROM discord_link_requests;
@@ -128,6 +132,9 @@ BEGIN
     SELECT count(*) INTO n FROM meetings
     WHERE place <> 'redacted' OR link <> 'https://example.invalid/' OR description <> 'redacted';
     IF n > 0 THEN RAISE EXCEPTION '% Meetings keep their words', n; END IF;
+
+    SELECT count(*) INTO n FROM book_clubs WHERE name <> 'redacted';
+    IF n > 0 THEN RAISE EXCEPTION '% Book clubs keep their name', n; END IF;
 
     SELECT (SELECT count(*) FROM discord_link_requests)
          + (SELECT count(*) FROM discord_links WHERE user_id NOT IN (SELECT id FROM keep))

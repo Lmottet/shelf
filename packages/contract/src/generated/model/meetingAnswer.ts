@@ -10,7 +10,7 @@ import type { Attendee } from './attendee';
  * One User's place in a Meeting's lists.
  */
 export interface MeetingAnswer {
-  /** Whether an Admin set this Answer last. */
+  /** Whether an Organiser set this Answer last. */
   set_by_admin: boolean;
   user: Attendee;
 }
