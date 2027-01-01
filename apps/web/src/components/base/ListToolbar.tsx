@@ -25,7 +25,7 @@ interface SortMenuProps<S extends string> {
   label: string;
   sort: S;
   sorts: readonly S[];
-  /** The sort a list opens with: the only one a phone does not spell out. */
+  /** The sort that goes unsaid on a phone: the one a list has before anyone picks. */
   byDefault: S;
   name: (sort: S) => string;
   onSort: (sort: S) => void;
