@@ -34,6 +34,9 @@ export function useSeriesSearch(text: string, { keepsPrevious = false } = {}) {
 /** A name as compared: accents, case and spacing aside. */
 const comparable = (name: string) => fold(name).trim().replaceAll(/\s+/g, ' ');
 
+/** Whether two names are the one Series: a book put in the second goes into the first. */
+export const isSameSeries = (a: string, b: string) => comparable(a) === comparable(b);
+
 /** Puts a book in a Series, or changes its position there. `name` is the Series so named, created if there is none. */
 export function useSetSeries(editionId: string) {
   return useMutation({
@@ -42,7 +45,7 @@ export function useSetSeries(editionId: string) {
       let id = seriesId;
       if (id === undefined) {
         const found = await unwrap(searchSeries({ q: name }));
-        const same = found.find((series) => comparable(series.name) === comparable(name));
+        const same = found.find((series) => isSameSeries(series.name, name));
         const series = same ?? (await unwrap(createSeries({ name })));
         id = series.id;
       }

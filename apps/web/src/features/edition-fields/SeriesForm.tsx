@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { useRemoveSeries, useSeriesSearch, useSetSeries } from '@/domain/series/queries';
+import { isSameSeries, useRemoveSeries, useSeriesSearch, useSetSeries } from '@/domain/series/queries';
 import { useDebounced } from '@/hooks/use-debounced';
 import { cn } from '@/utils/cn';
 
@@ -36,11 +36,18 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
   const held = entry?.label ?? (entry?.position == null ? '' : String(entry.position));
   const form = useForm<{ name: string; position: string }>({ defaultValues: { name: '', position: held } });
   const name = useWatch({ control: form.control, name: 'name' });
-  const found = useSeriesSearch(useDebounced(entry ? '' : name.trim()));
+  const typed = entry ? '' : name.trim();
+  const settled = useDebounced(typed);
+  // The last matches stay while the next are read, so that the dialog does not jump at each letter.
+  const found = useSeriesSearch(settled, { keepsPrevious: true });
   // The Series already there, to be pressed: a browser's own list of suggestions shows nothing on some phones.
-  const suggested = name.trim()
-    ? (found.data ?? []).filter((series) => series.name !== name && edition.series.every((held) => held.series_id !== series.id)).slice(0, 6)
+  const suggested = typed
+    ? (found.data ?? []).filter((series) => series.name !== name && edition.series.every((held) => held.series_id !== series.id)).slice(0, 4)
     : [];
+  const isKnown = (found.data ?? []).some((series) => isSameSeries(series.name, typed));
+  const isRead = settled === typed && !found.isFetching;
+  const isNew = typed !== '' && isRead && found.isSuccess && !isKnown;
+  const isUndecided = typed !== '' && !isKnown && (!isRead || suggested.length > 0);
   const { isDirty } = useFormState({ control: form.control });
   useDirty(isDirty);
 
@@ -53,44 +60,64 @@ export function SeriesForm({ edition, entry, onClose }: Readonly<{ edition: Edit
     <FieldMessagesContext value='editionFields'>
       <Form {...form}>
         <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-3'>
-          <div className={cn('flex flex-wrap gap-3', entry ? 'items-end' : 'items-start')}>
+          {/* The matches come between the name and the position, on screen as for the keyboard. */}
+          <div className={cn('flex gap-3', entry ? 'flex-wrap items-end' : 'flex-col items-start')}>
             {entry ? (
               <p className='font-medium wrap-anywhere'>{entry.name}</p>
             ) : (
-              <Field
-                control={form.control}
-                name='name'
-                label={t('seriesName')}
-                rules={{ validate: (typed) => typed.trim() !== '' || 'seriesRequired' }}
-                className='min-w-40 flex-1 gap-1.5'
-              >
-                {(input) => <Input autoFocus autoComplete='off' maxLength={LIMITS.name} className={field} {...input} />}
-              </Field>
+              <div className='flex flex-col gap-2 self-stretch'>
+                <Field
+                  control={form.control}
+                  name='name'
+                  label={t('seriesName')}
+                  rules={{ validate: (typed) => typed.trim() !== '' || 'seriesRequired' }}
+                  className='gap-1.5'
+                >
+                  {(input) => (
+                    <Input
+                      autoFocus
+                      autoComplete='off'
+                      maxLength={LIMITS.name}
+                      className={field}
+                      {...input}
+                      onKeyDown={(event) => {
+                        // Enter must not make a Series of a name half typed.
+                        if (isUndecided && event.key === 'Enter') event.preventDefault();
+                      }}
+                    />
+                  )}
+                </Field>
+                {suggested.length > 0 ? (
+                  <div className='flex flex-wrap gap-2'>
+                    {suggested.map((series) => (
+                      <Button
+                        key={series.id}
+                        type='button'
+                        variant='secondary'
+                        size='sm'
+                        className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
+                        onClick={() => {
+                          form.setValue('name', series.name, { shouldDirty: true, shouldValidate: true });
+                          // The button goes with the press, and the position is what is left to say.
+                          form.setFocus('position');
+                        }}
+                      >
+                        {series.name}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+                {isNew ? (
+                  <p role='status' className='text-sm text-muted-foreground'>
+                    {t('newSeries')}
+                  </p>
+                ) : null}
+              </div>
             )}
             <Field control={form.control} name='position' label={t('seriesPosition')} className='gap-1.5'>
               {(input) => <Input maxLength={LIMITS.seriesPosition} className={`tabular w-24 ${field}`} {...input} />}
             </Field>
           </div>
-          {suggested.length > 0 ? (
-            <div className='flex flex-wrap gap-2'>
-              {suggested.map((series) => (
-                <Button
-                  key={series.id}
-                  type='button'
-                  variant='secondary'
-                  size='sm'
-                  className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
-                  onClick={() => {
-                    form.setValue('name', series.name, { shouldDirty: true, shouldValidate: true });
-                    // The button goes with the press, and the position is what is left to say.
-                    form.setFocus('position');
-                  }}
-                >
-                  {series.name}
-                </Button>
-              ))}
-            </div>
-          ) : null}
           {entry ? (
             <div className='self-start'>
               <ConfirmDialog
