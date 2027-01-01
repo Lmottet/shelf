@@ -689,53 +689,6 @@ async fn a_position_and_length_need_login_and_your_own_item(pool: PgPool) {
     assert_nothing_written(&u, &item).await;
 }
 
-async fn viewed(u: &Users, bearer: Option<&str>, library: &str, item: &str) -> (u16, Value) {
-    let path = format!("/libraries/{library}/items/{item}/readings");
-    api(&u.app, "GET", &path, bearer, None).await
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn every_member_reads_an_items_readings_as_its_owner_does(pool: PgPool) {
-    let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    let library = library_id(&u, &u.ann).await;
-    assert_eq!(
-        viewed(&u, Some(&u.bob), &library, &item).await,
-        (200, json!([]))
-    );
-    let body = json!({ "started_on": "2025-01-01", "finished_on": "2025-02-01" });
-    create_reading(&u, &u.ann, &item, body).await;
-    let open = create_reading(&u, &u.ann, &item, json!({ "started_on": "2025-03-01" })).await;
-    log_progress(&u, &u.ann, &item, &open, 42, "2025-03-02").await;
-
-    let (status, own) = api(&u.app, "GET", &path(&item), Some(&u.ann), None).await;
-    assert_eq!(status, 200, "{own}");
-    assert_eq!(own[0]["progress"]["position"], 42);
-    for viewer in [&u.bob, &u.admin, &u.ann] {
-        assert_eq!(
-            viewed(&u, Some(viewer), &library, &item).await,
-            (200, own.clone())
-        );
-    }
-}
-
-#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn viewed_readings_need_a_login_and_an_item_of_that_library(pool: PgPool) {
-    let u = users(pool).await;
-    let item = add_item(&u, &u.ann, BOOK, "owned").await;
-    let library = library_id(&u, &u.ann).await;
-    let bobs = library_id(&u, &u.bob).await;
-    let unknown = uuid::Uuid::now_v7().to_string();
-
-    assert_eq!(viewed(&u, None, &library, &item).await.0, 401);
-    for (library, item) in [(&bobs, &item), (&unknown, &item), (&library, &unknown)] {
-        let (status, problem) = viewed(&u, Some(&u.bob), library, item).await;
-        assert_eq!(status, 404, "{problem}");
-    }
-}
-
-// ---- The current Reading on your own items -----------------------------------
-
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn your_items_answer_their_current_reading(pool: PgPool) {
     let u = users(pool).await;

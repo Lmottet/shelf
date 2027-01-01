@@ -10,7 +10,7 @@ or visible, and notes and Quote comments were read by their owner only.
 **Decision**: Every signed-in User reads every Library, notes and Quote comments included. There is no
 setting. Nothing becomes readable without signing in: the public blog is unchanged. Writes stay with
 the owner.
-Sittings are the one exception (ADR 0017).
+Two things are narrower: Sittings (ADR 0017), and a Library's Reading and progress history (ADR 0018).
 
 **Why**: The group exists to see what the others hold and think of it. A private default hid Libraries
 nobody had meant to hide, and the gate had to be repeated in every feature that shows one.

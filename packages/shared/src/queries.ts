@@ -202,8 +202,6 @@ export const memberLibraryKeys = {
   finished: (libraryId: string, year: number | null) => [...memberLibraryKeys.view(libraryId), 'finished', year] as const,
   /** A member's Streak and Badges (`GET /libraries/{id}/badges`). */
   badges: (libraryId: string) => [...memberLibraryKeys.view(libraryId), 'badges'] as const,
-  readings: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'readings'] as const,
-  progress: (libraryId: string, itemId: string, readingId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'progress', readingId] as const,
   quotes: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'quotes'] as const,
   loans: (libraryId: string, itemId: string) => [...memberLibraryKeys.view(libraryId), itemId, 'loans'] as const,
 };

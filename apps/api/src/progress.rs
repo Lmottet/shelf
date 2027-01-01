@@ -6,8 +6,8 @@
 //! with it, so a later Format correction rewrites no history: bounds and
 //! percentage follow the entry's unit, each against its own Length.
 //!
-//! Every User reads the entries of every Library (ADR 0014) through
-//! [`list_library_item_entries`].
+//! The entries are listed to their owner alone; other Users see the current
+//! position on the Library Item (ADR 0018).
 
 use std::collections::HashMap;
 
@@ -25,7 +25,7 @@ use crate::{
     editions::{ChapterCount, DurationMinutes, Format, Length, PageCount},
     error::{ApiError, Problem, ProblemCode},
     extract::{Json, Patch, Path},
-    ids::{LibraryId, LibraryItemId, ProgressEntryId, ReadingId, UserId},
+    ids::{LibraryItemId, ProgressEntryId, ReadingId, UserId},
     reading_access::{self, OwnReading},
     reading_days::Span,
     state::AppState,
@@ -466,43 +466,6 @@ pub(crate) async fn list(
     Ok(Json(
         rows.into_iter().map(|r| r.answer(target.length)).collect(),
     ))
-}
-
-/// List the Progress entries of a Reading in any Library.
-///
-/// Newest day first, then the last created: the first is the Reading's current
-/// position.
-#[utoipa::path(
-    get,
-    operation_id = "list_library_item_progress_entries",
-    path = "/libraries/{id}/items/{item_id}/readings/{reading_id}/progress",
-    tag = "progress",
-    params(
-        ("id" = Uuid, Path, description = "Library id"),
-        ("item_id" = Uuid, Path, description = "Library Item id"),
-        ("reading_id" = Uuid, Path, description = "Reading id"),
-    ),
-    responses(
-        (status = 200, description = "The Reading's entries", body = Vec<ProgressEntry>),
-        (status = 404, description = "No such Reading on that item in that Library", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn list_library_item_entries(
-    _: AuthUser,
-    State(state): State<AppState>,
-    Path((library, item, reading)): Path<(LibraryId, LibraryItemId, ReadingId)>,
-) -> Result<Json<Vec<ProgressEntry>>, ApiError> {
-    let length = reading_access::in_library(&state.db, library, item, reading).await?;
-    let rows = entry_query!(
-        "SELECT",
-        "FROM progress_entries p
-         WHERE p.reading_id = $1
-         ORDER BY p.logged_on DESC, p.created_at DESC, p.id DESC",
-        reading.get()
-    )
-    .fetch_all(&state.db)
-    .await?;
-    Ok(Json(rows.into_iter().map(|r| r.answer(length)).collect()))
 }
 
 #[derive(Deserialize, ToSchema)]

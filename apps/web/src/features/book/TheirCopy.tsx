@@ -2,17 +2,16 @@ import { useState, type ReactNode } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import type { LibraryItemView, Reading } from '@shelf/contract/model';
+import type { LibraryItemView } from '@shelf/contract/model';
 import { readingStatusLabelKey } from '@shelf/shared';
 
 import { LoadFailure } from '@/components/feedback/LoadFailure';
-import { Loading } from '@/components/feedback/Loading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useMemberLoans, useMemberProgress, useMemberQuotes, useMemberReadings } from '@/domain/library-item/member';
+import { useMemberLoans, useMemberQuotes } from '@/domain/library-item/member';
 import { Rating } from '@/features/library-item/Rating';
 
-import { Section, textLink } from './Parts';
+import { Section } from './Parts';
 import { QuoteText } from './Quotes';
 import { TagList, TagPill } from './Tags';
 import { useWording } from './wording';
@@ -49,60 +48,11 @@ function Failed({ query }: Readonly<{ query: { isError: boolean; error: Error | 
   return query.isError && query.error ? <LoadFailure error={query.error} onRetry={() => void query.refetch()} /> : null;
 }
 
-function TheirProgress({ libraryId, itemId, readingId }: Readonly<Whose & { readingId: string }>) {
-  const { t } = useTranslation('book');
-  const { day, position } = useWording();
-  const entries = useMemberProgress(libraryId, itemId, readingId);
-  if (!entries.data) return entries.isError ? <Failed query={entries} /> : <Loading />;
-  if (entries.data.length === 0) return <p className='text-sm text-muted-foreground'>{t('noProgress')}</p>;
-  return (
-    <ul className='tabular rounded-lg bg-secondary px-4 py-2 text-sm'>
-      {entries.data.map((entry) => (
-        <li key={entry.id}>{`${day(entry.on)} · ${position(entry)}`}</li>
-      ))}
-    </ul>
-  );
-}
-
-function TheirReading({ reading, ...whose }: Readonly<Whose & { reading: Reading }>) {
-  const { t } = useTranslation('book');
-  const { span, outcome } = useWording();
-  const [isShown, setIsShown] = useState(false);
-  const dates = span(reading.started_on, reading.finished_on, !reading.outcome && !reading.finished_on);
-  return (
-    <li className='flex flex-col gap-2 py-2'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-sm'>
-          {outcome(reading)}
-          <span className='tabular block text-muted-foreground'>{dates}</span>
-        </p>
-        <button
-          type='button'
-          className={`${textLink} cursor-pointer touch-link text-sm`}
-          aria-expanded={isShown}
-          aria-label={t('progressOf', { reading: `${outcome(reading)}, ${dates}` })}
-          onClick={() => {
-            setIsShown(!isShown);
-          }}
-        >
-          {t('progress')}
-        </button>
-      </div>
-      {isShown ? (
-        <>
-          <TheirProgress {...whose} readingId={reading.id} />
-        </>
-      ) : null}
-    </li>
-  );
-}
-
 /** Empty sections are hidden. */
 function TheirRecords(whose: Readonly<Whose>) {
   const { t } = useTranslation('book');
   const { span } = useWording();
   const quotes = useMemberQuotes(whose.libraryId, whose.itemId);
-  const readings = useMemberReadings(whose.libraryId, whose.itemId);
   const loans = useMemberLoans(whose.libraryId, whose.itemId);
   return (
     <>
@@ -120,16 +70,6 @@ function TheirRecords(whose: Readonly<Whose>) {
                   <QuoteText quote={quote} />
                 )}
               </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-      <Failed query={readings} />
-      {readings.data?.length ? (
-        <Section title={t('readings')}>
-          <ul className='flex flex-col divide-y'>
-            {readings.data.map((reading) => (
-              <TheirReading key={reading.id} {...whose} reading={reading} />
             ))}
           </ul>
         </Section>
@@ -155,6 +95,7 @@ function TheirRecords(whose: Readonly<Whose>) {
 export function TheirCopy({ libraryId, name, item }: Readonly<{ libraryId: string; name: string | null | undefined; item: LibraryItemView }>) {
   const { t } = useTranslation(['book', 'libraryItem', 'domain']);
   const { position } = useWording();
+  const progress = item.reading_status === 'reading' ? item.progress : null;
   // Says what they have of it: a copy, a loan, or only the wish.
   const title = { owned: 'theirCopy', borrowed: 'theyBorrowed', wishlist: 'theirWish' } as const;
   const status = item.reading_status === 'not_started' ? null : t(readingStatusLabelKey(item.reading_status));
@@ -184,8 +125,17 @@ export function TheirCopy({ libraryId, name, item }: Readonly<{ libraryId: strin
           {status ? <Badge variant={item.reading_status === 'reading' ? 'primary' : 'neutral'}>{status}</Badge> : null}
           {item.lent ? <Badge>{t('isLent')}</Badge> : null}
           {item.rating ? <Rating rating={item.rating} isTheirs /> : null}
-          {item.reading_status === 'reading' && item.progress ? <span className='tabular text-sm'>{position(item.progress)}</span> : null}
         </div>
+        {progress?.percent == null ? (
+          progress && <p className='tabular text-sm'>{position(progress)}</p>
+        ) : (
+          <div className='flex max-w-xs items-center gap-2'>
+            <span aria-hidden className='h-1.5 flex-1 overflow-hidden rounded-full bg-primary-soft'>
+              <span className='block h-full rounded-full bg-primary' style={{ width: `${progress.percent}%` }} />
+            </span>
+            <span className='tabular text-sm'>{t('libraryItem:entry.percent', { percent: progress.percent })}</span>
+          </div>
+        )}
         {item.tags.length > 0 ? (
           <Section title={t('tags')}>
             {group(t('tags'), false)}

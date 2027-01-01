@@ -10,10 +10,9 @@
 //! `finished_on` or on an unknown date when that is null. For an abandoned
 //! Reading the date is when the User stopped reading.
 //!
-//! Dates are `YYYY-MM-DD` strings on the wire. Every User reads the Readings of
-//! every Library (ADR 0014) through [`list_library_item_readings`]. Every other
-//! query names the owner, so another User's item gives the same 404 as a
-//! missing one.
+//! Dates are `YYYY-MM-DD` strings on the wire. A Library Item's Readings are
+//! listed to its owner alone (ADR 0018), so another User's item gives the same
+//! 404 as a missing one.
 
 pub(crate) mod history;
 
@@ -29,8 +28,8 @@ use crate::{
     editions::{self, LengthChange},
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
-    ids::{EditionId, LibraryId, LibraryItemId, ReadingId},
-    items::{Outcome, require_item_in, require_own_item},
+    ids::{EditionId, LibraryItemId, ReadingId},
+    items::{Outcome, require_own_item},
     progress::{self, Progress},
     reading_days::Span,
     sittings,
@@ -274,8 +273,8 @@ pub(crate) async fn list_readings(
     Ok(Json(of_item(&state.db, item).await?))
 }
 
-/// An item's Readings, the current one first. Who may read them is the
-/// caller's call.
+/// An item's Readings, the current one first. The caller has checked that the
+/// item is the User's.
 async fn of_item(db: &sqlx::PgPool, item: LibraryItemId) -> Result<Vec<Reading>, ApiError> {
     let readings = reading_query!(
         "SELECT",
@@ -290,32 +289,6 @@ async fn of_item(db: &sqlx::PgPool, item: LibraryItemId) -> Result<Vec<Reading>,
     .await?;
     let mut db = db.acquire().await?;
     answer(&mut db, readings).await
-}
-
-/// List the Readings of an item in any Library.
-///
-/// Open ones first, then newest first: the order that decides the Reading
-/// status, so the first is the current one.
-#[utoipa::path(
-    get,
-    path = "/libraries/{id}/items/{item_id}/readings",
-    tag = "readings",
-    params(
-        ("id" = Uuid, Path, description = "Library id"),
-        ("item_id" = Uuid, Path, description = "Library Item id"),
-    ),
-    responses(
-        (status = 200, description = "The item's Readings", body = Vec<Reading>),
-        (status = 404, description = "No such Library, or the item is not in it", body = Problem, content_type = "application/problem+json"),
-    )
-)]
-pub(crate) async fn list_library_item_readings(
-    _: AuthUser,
-    State(state): State<AppState>,
-    Path((library, item)): Path<(LibraryId, LibraryItemId)>,
-) -> Result<Json<Vec<Reading>>, ApiError> {
-    require_item_in(&state.db, library, item).await?;
-    Ok(Json(of_item(&state.db, item).await?))
 }
 
 /// A change to one of your Readings. Absent fields stay; `null` clears a
