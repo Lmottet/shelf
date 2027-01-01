@@ -26,7 +26,7 @@ export function RandomReplies() {
       texts={(reply) => [reply.reply]}
       row={(reply) => (
         <div className='flex flex-col gap-1'>
-          <Link to='/admin/discord/random-replies/$replyId' params={{ replyId: reply.id }} className='touch-link font-medium underline'>
+          <Link to='/admin/discord/random-replies/$replyId' params={{ replyId: reply.id }} className='font-medium underline pointer-coarse:min-h-11'>
             <span className='line-clamp-2 wrap-break-word whitespace-pre-line'>{reply.reply}</span>
           </Link>
           <ScopeSummary scope={reply} />
