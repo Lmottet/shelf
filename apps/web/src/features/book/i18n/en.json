@@ -120,6 +120,7 @@
   "forEveryone": "This book, for the whole group",
   "actionsOn": "Actions: {{reading}}",
   "since": "since {{date}}",
+  "on": "on {{date}}",
   "sittings": "Reading times",
   "noSittings": "No reading times yet.",
   "addSitting": "Add a reading time",

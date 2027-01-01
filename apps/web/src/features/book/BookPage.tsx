@@ -100,12 +100,16 @@ export function BookPage() {
   useDocumentTitle(edition.data?.title ?? t('title'));
 
   return (
-    <WithBeside parent={libraryId ? 'group' : 'library'}>
-      <div key={editionId} className='@container w-full min-w-0'>
-        <Loaded query={edition} isOneThing>
-          {(book) => <Book edition={book} libraryId={libraryId} />}
-        </Loaded>
-      </div>
-    </WithBeside>
+    // What "Actions" is placed against on a phone, in the row of the way back.
+    <div className='relative'>
+      <WithBeside parent={libraryId ? 'group' : 'library'}>
+        {/* Not a container on a phone, which would keep "Actions" inside it. */}
+        <div key={editionId} className='w-full min-w-0 sm:@container'>
+          <Loaded query={edition} isOneThing>
+            {(book) => <Book edition={book} libraryId={libraryId} />}
+          </Loaded>
+        </div>
+      </WithBeside>
+    </div>
   );
 }

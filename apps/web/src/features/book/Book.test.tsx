@@ -6,8 +6,10 @@ import {
   getAddBorrowedItemUrl,
   getAddLibraryItemUrl,
   getAddQuoteUrl,
+  getApplyTagUrl,
   getCreateReadingUrl,
   getCreateSeriesUrl,
+  getDetachTagUrl,
   getGetEditionHoldersUrl,
   getGetEditionUrl,
   getGetRunningSittingUrl,
@@ -17,8 +19,10 @@ import {
   getListLibraryItemLoansUrl,
   getListLibraryItemQuotesUrl,
   getListLibraryItemReadingsUrl,
+  getListOwnSuggestionsUrl,
   getListProgressEntriesUrl,
   getListReadingsUrl,
+  getListTagsUrl,
   getRemoveEditionSeriesUrl,
   getRemoveLibraryItemUrl,
   getSetEditionSeriesUrl,
@@ -849,5 +853,42 @@ describe('A field of a book page that cannot be saved', () => {
     await waitFor(() => {
       expectRefused('Series', 'Type the series’ name.');
     });
+  });
+
+  it('ticks and unticks Tags in place, each shown once', async () => {
+    const item = anItem('Kindred', { tags: ['Dragons'] });
+    const library = fakeLibrary(item);
+    reads(item);
+    const tags = [...item.tags, { id: 'Classic', name: 'Classic', color: '#000000', is_mood: false, is_spoiler: false }];
+    server.use(
+      get(getListTagsUrl(), () => HttpResponse.json(tags)),
+      get(getListOwnSuggestionsUrl(), () => HttpResponse.json([])),
+      put(getApplyTagUrl(item.id, 'Classic'), () => {
+        library.items = [{ ...item, tags }];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      del(getDetachTagUrl(item.id, 'Classic'), () => {
+        library.items = [item];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: 'Add a tag' }));
+    const classic = await screen.findByRole('button', { name: 'Classic' });
+    expect(screen.getByRole('button', { name: 'Dragons' })).toHaveAttribute('aria-pressed', 'true');
+    expect(classic).toHaveAttribute('aria-pressed', 'false');
+    // The removable pill would say the same a second time.
+    expect(screen.queryByRole('button', { name: 'Remove the tag Dragons' })).not.toBeInTheDocument();
+
+    await user.click(classic);
+    expect(classic).toHaveAttribute('aria-pressed', 'true');
+    await user.click(classic);
+    await waitFor(() => {
+      expect(classic).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Remove the tag Dragons' })).toBeVisible();
   });
 });

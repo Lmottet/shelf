@@ -113,6 +113,8 @@ function Resume({ item, change, onDone }: Readonly<{ item: OwnLibraryItem; chang
   );
 }
 
+const isEnded = (status: OwnLibraryItem['reading_status']) => status === 'finished' || status === 'abandoned';
+
 /** The status, then where you are and since when, while it is being read. */
 function Line({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const { t } = useTranslation(['book', 'domain']);
@@ -121,11 +123,18 @@ function Line({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const status = item.reading_status;
   const since = status === 'reading' ? item.current_reading?.started_on : null;
   const at = readingPosition(item, itemT);
+  const ended = isEnded(status) ? item.current_reading?.finished_on : null;
   return (
-    <p id={focusId(item.id)} tabIndex={-1} className='flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 rounded-sm focus-ring'>
+    <p
+      id={focusId(item.id)}
+      tabIndex={-1}
+      className={cn('flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 rounded-sm focus-ring', isEnded(status) && 'max-sm:basis-full')}
+    >
       <Badge variant={status === 'reading' ? 'primary' : 'neutral'}>{t(readingStatusLabelKey(status))}</Badge>
       {at ? <span className='tabular text-sm'>{at}</span> : null}
       {since ? <span className='text-sm text-muted-foreground'>{t('since', { date: day(since) })}</span> : null}
+      {/* Wider, the list of Readings is near enough to say it. */}
+      {ended ? <span className='text-sm text-muted-foreground sm:hidden'>{t('on', { date: day(ended) })}</span> : null}
     </p>
   );
 }
@@ -165,6 +174,8 @@ function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>
   const status = item.reading_status;
   const reading = status === 'reading' ? item.current_reading : null;
   const line = <Line item={item} />;
+  // A book just finished takes its rating above.
+  const score = isJustFinished || (status === 'not_started' && !item.rating) ? null : <Score item={item} />;
   const abandon = (readingId: string) => {
     change.mutate({ readingId, change: endedToday('abandoned') }, { onSuccess: page.takeFocus });
   };
@@ -187,9 +198,18 @@ function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>
       <Bar percent={reading ? item.progress?.percent : null} />
       <div className={cn('flex flex-wrap gap-x-3 gap-y-2 *:[[role=status]]:self-center', reading ? 'items-start' : 'items-center')}>
         {reading ? null : line}
+        {/* On a phone, a Reading that ended reads status, rating, then what to do next. */}
+        {score && isEnded(status) ? <div className='basis-full sm:order-last sm:mt-1'>{score}</div> : null}
         {parts.field}
         {parts.ask}
-        <div className='flex flex-col items-start gap-1'>
+        {/* With nothing to show, it takes no gap; what it announces stays heard. */}
+        <div
+          className={cn(
+            'flex flex-col items-start gap-1 not-has-[button,input,[role=alert],[role=status]:not(:empty)]:absolute',
+            // A book just finished takes its rating in here, above "Read again".
+            isEnded(status) && 'max-sm:basis-full',
+          )}
+        >
           <div className='flex flex-wrap items-center gap-2 empty:hidden'>
             <StartReading item={item} page={page} isLead />
           </div>
@@ -201,8 +221,7 @@ function Body({ item, page, parts, change, isJustFinished }: Readonly<BodyProps>
         <div className='empty:hidden has-[p]:w-full @xl:ml-auto'>{parts.timer(parts.finish)}</div>
       </div>
       {reading && isLengthUnknown(item.edition) ? <MissingLength item={item} /> : null}
-      {/* A book just finished takes its rating above. */}
-      {isJustFinished || (status === 'not_started' && !item.rating) ? null : <Score item={item} />}
+      {isEnded(status) ? null : score}
     </div>
   );
 }

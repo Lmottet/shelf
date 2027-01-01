@@ -1,6 +1,6 @@
 import { useId, useState, type SubmitEvent } from 'react';
 
-import { Plus, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { OwnLibraryItem, Tag } from '@shelf/contract/model';
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToggleTag, useUnsavedTags } from '@/domain/library-item/record';
 import { useOwnSuggestions, useSuggestTag, useTags } from '@/domain/tag/queries';
+import { cn } from '@/utils/cn';
 import { fold } from '@/utils/fold';
 
 import { bare, Failure, field, filled, Section, touch, useEditing } from './Parts';
@@ -109,16 +110,23 @@ function Suggestions() {
   );
 }
 
-function Picker({ attached, onPick }: Readonly<{ attached: ReadonlySet<string>; onPick: (tagId: string) => void }>) {
+/** One function, so that it runs when the panel appears and not at each render. */
+const focusOnce = (node: HTMLElement | null) => {
+  node?.focus();
+};
+
+/** Every Tag stays where it is, and a press ticks or unticks it. */
+function Picker({ attached, onToggle }: Readonly<{ attached: ReadonlySet<string>; onToggle: (tagId: string, isAttached: boolean) => void }>) {
   const { t } = useTranslation('book');
   const id = useId();
   const tags = useTags();
   const [text, setText] = useState('');
+  // On a phone, the keyboard would cover the choices: the panel takes the focus instead of the field.
+  const [isTouch] = useState(() => matchMedia('(pointer: coarse)').matches);
   if (!tags.data) return tags.isError ? <LoadFailure error={tags.error} onRetry={() => void tags.refetch()} /> : <Loading />;
   const typed = text.trim();
   const matching = tags.data.filter((tag) => fold(tag.name).includes(fold(typed)));
-  const offered = matching.filter((tag) => !attached.has(tag.id));
-  const group = (label: string, list: typeof offered) =>
+  const group = (label: string, list: typeof matching) =>
     list.length > 0 ? (
       <div className='flex flex-col gap-1.5'>
         <p className='text-xs font-medium text-muted-foreground'>{label}</p>
@@ -129,12 +137,16 @@ function Picker({ attached, onPick }: Readonly<{ attached: ReadonlySet<string>; 
               type='button'
               variant='outline'
               size='sm'
-              className={touch}
+              className={cn(touch, 'aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-foreground')}
+              aria-pressed={attached.has(tag.id)}
               onClick={() => {
-                onPick(tag.id);
+                onToggle(tag.id, !attached.has(tag.id));
               }}
             >
-              <span aria-hidden className='size-2 rounded-full' style={{ backgroundColor: tag.color }} />
+              {/* As wide ticked or not, so that no chip moves. */}
+              <span aria-hidden className='flex size-4 items-center justify-center'>
+                {attached.has(tag.id) ? <Check /> : <span className='size-2 rounded-full' style={{ backgroundColor: tag.color }} />}
+              </span>
               {tag.name}
             </Button>
           ))}
@@ -143,12 +155,12 @@ function Picker({ attached, onPick }: Readonly<{ attached: ReadonlySet<string>; 
     ) : null;
 
   return (
-    <div className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
+    <div ref={isTouch ? focusOnce : undefined} tabIndex={-1} className='flex flex-col gap-3 rounded-lg bg-secondary p-4 focus-ring'>
       <div className='flex flex-col gap-1.5'>
         <Label htmlFor={id}>{t('findTag')}</Label>
         <Input
           id={id}
-          autoFocus
+          autoFocus={!isTouch}
           autoComplete='off'
           maxLength={LIMITS.tagName}
           className={field}
@@ -160,11 +172,11 @@ function Picker({ attached, onPick }: Readonly<{ attached: ReadonlySet<string>; 
       </div>
       {group(
         t('tags'),
-        offered.filter((tag) => !tag.is_mood),
+        matching.filter((tag) => !tag.is_mood),
       )}
       {group(
         t('moods'),
-        offered.filter((tag) => tag.is_mood),
+        matching.filter((tag) => tag.is_mood),
       )}
       {typed && matching.length === 0 ? <Suggest key={typed} name={typed} /> : null}
       <Suggestions />
@@ -227,20 +239,25 @@ export function Tags({ item }: Readonly<{ item: OwnLibraryItem }>) {
 
   return (
     <Section title={t('tags')} className={filled} action={flip}>
-      {group(
-        t('tags'),
-        shown.filter((tag) => !tag.is_mood),
-      )}
-      {group(
-        t('moods'),
-        shown.filter((tag) => tag.is_mood),
-        true,
+      {/* The picker shows them ticked: each Tag is on screen once. */}
+      {isPicking && all.data ? null : (
+        <>
+          {group(
+            t('tags'),
+            shown.filter((tag) => !tag.is_mood),
+          )}
+          {group(
+            t('moods'),
+            shown.filter((tag) => tag.is_mood),
+            true,
+          )}
+        </>
       )}
       {isPicking ? (
         <Picker
           attached={new Set(shown.map((tag) => tag.id))}
-          onPick={(tagId) => {
-            toggle.mutate({ tagId, attached: true });
+          onToggle={(tagId, attached) => {
+            toggle.mutate({ tagId, attached });
           }}
         />
       ) : null}

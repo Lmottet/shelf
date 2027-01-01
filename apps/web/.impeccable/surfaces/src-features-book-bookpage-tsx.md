@@ -25,6 +25,12 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 - Their section is named for what they have: a copy, a borrowed book or a wish.
 - The book being read: the position field, then Start timer and Finish on the same row where there is room, under it on a phone. Finish follows the landing page: quiet, and in the reading's menu while the timer runs. Rating keeps its own row.
 
+## Decided with the maintainer (2027-01-01)
+
+- On a phone, "Actions" stands at the right of the way back, not under the book's facts.
+- On a phone, a Reading that ended reads status and its date, then rating, then what to do next.
+- The Tag picker lists every Tag, ticked where attached, and a press toggles it; the removable pills are hidden while it is open, and a phone's keyboard stays closed.
+
 ## Direction contract
 
 THESIS: One book, one next thing to do; refuses a toolbar of every action.
