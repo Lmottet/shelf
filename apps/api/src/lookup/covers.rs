@@ -136,10 +136,18 @@ impl IsbnLookup {
         }
         let mut keys = typeahead::keys(&self.db, &names).await?.into_iter();
         let ours = keys.next().unwrap_or_default();
-        let surnames: Vec<String> = keys.by_ref().take(authors.len()).map(surname).collect();
+        let surnames: Vec<String> = keys
+            .by_ref()
+            .take(authors.len())
+            .map(|name| surname(&name))
+            .collect();
         let matches = found.into_iter().filter_map(|one| {
             let theirs = keys.next().unwrap_or_default();
-            let by: Vec<String> = keys.by_ref().take(one.authors.len()).map(surname).collect();
+            let by: Vec<String> = keys
+                .by_ref()
+                .take(one.authors.len())
+                .map(|name| surname(&name))
+                .collect();
             let shares = by.iter().any(|name| surnames.contains(name));
             let how = same_title(&ours, &theirs).filter(|_| shares)?;
             Some((how, one.cover))
@@ -197,7 +205,7 @@ fn same_title(ours: &str, theirs: &str) -> Option<Match> {
 }
 
 /// The last word of a name's match key; initials and full stops aside.
-fn surname(name: String) -> String {
+fn surname(name: &str) -> String {
     let last = name.split([' ', '.']).rfind(|word| !word.is_empty());
     last.unwrap_or_default().to_owned()
 }
