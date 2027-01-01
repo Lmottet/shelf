@@ -120,7 +120,7 @@ export function BookEntry({
       >
         <div className='absolute inset-y-0 left-full hidden w-screen bg-linear-to-b from-shelf to-shelf-edge group-last/entry:block after:absolute after:inset-x-0 after:top-full after:h-1.5 after:bg-linear-to-b after:from-shelf-edge/30 after:to-transparent' />
       </div>
-      <div className='flex flex-1 flex-col items-start gap-1 px-2 pt-2.5'>
+      <div className='flex flex-col items-start gap-1 px-2 pt-2.5'>
         <h2 className='max-w-full font-serif text-sm leading-snug font-semibold wrap-anywhere sm:text-lg'>
           <Link
             id={bookTitleId(item.id)}
@@ -173,7 +173,7 @@ export function BookEntry({
           </p>
         ) : null}
         {theirs?.yours}
-        {children ? <div className='mt-auto pt-1'>{children}</div> : null}
+        {children ? <div className='pt-1'>{children}</div> : null}
       </div>
     </li>
   );
