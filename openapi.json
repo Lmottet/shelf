@@ -6051,6 +6051,7 @@
           "editions"
         ],
         "summary": "Find the Edition of an ASIN.",
+        "description": "The one made or accepted for that recording, whoever did it.",
         "operationId": "get_edition_by_asin",
         "parameters": [
           {

@@ -71,6 +71,8 @@ pub(crate) struct AudibleSeries {
 }
 
 /// Find the Edition of an ASIN.
+///
+/// The one made or accepted for that recording, whoever did it.
 #[utoipa::path(
     get,
     operation_id = "get_edition_by_asin",

@@ -4222,6 +4222,7 @@ export const getGetEditionByAsinUrl = (asin: string,) => {
 }
 
 /**
+ * The one made or accepted for that recording, whoever did it.
  * @summary Find the Edition of an ASIN.
  */
 export const getEditionByAsin = async (asin: string, options?: Parameters<typeof kyFetch>[1]): Promise<getEditionByAsinResponse> => {
