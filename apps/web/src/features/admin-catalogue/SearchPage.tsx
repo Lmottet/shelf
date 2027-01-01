@@ -38,7 +38,6 @@ function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Ki
         onChange={(value) => {
           onSearch(value || undefined);
         }}
-        className='max-sm:h-11'
       />
       {text && asked ? (
         <Matches text={asked}>
@@ -49,7 +48,7 @@ function SearchPage({ kind, q, onSearch }: Readonly<SearchPageProps & { kind: Ki
               onClick={() => {
                 open(`${kind}-${match.id}`);
               }}
-              className='block rounded-sm py-2.5 font-medium wrap-anywhere text-primary focus-ring hover:underline max-sm:py-3'
+              className='block rounded-sm py-2.5 font-medium wrap-anywhere text-primary focus-ring hover:underline'
             >
               {match.name}
             </Link>

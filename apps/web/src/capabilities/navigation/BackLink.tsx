@@ -24,7 +24,7 @@ export function BackLink({ to }: Readonly<{ to: Parent }>) {
   const { t } = useTranslation();
   const { label, link } = parents[to];
   return (
-    <Button asChild variant='ghost' size='sm' className='-ml-3 self-start max-lg:h-11'>
+    <Button asChild variant='ghost' size='sm' className='-ml-3 self-start'>
       <Link {...link}>
         <ArrowLeft aria-hidden />
         {t(label)}

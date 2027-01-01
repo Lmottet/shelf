@@ -48,17 +48,10 @@ function Row({ invitation, onRevoke, onRevoked, onLapsed }: Readonly<RowProps>) 
           <p className='tabular text-sm text-muted-foreground'>{t('waiting.invited', { date: formatInstantDay(invitation.invited_at, language) })}</p>
         </div>
         <div className='flex flex-wrap gap-2'>
-          <Button variant='outline' size='sm' isTouchSized aria-label={t('message.copyNamed', { email })} onClick={() => void copy()}>
+          <Button variant='outline' size='sm' aria-label={t('message.copyNamed', { email })} onClick={() => void copy()}>
             {t('message.copy')}
           </Button>
-          <Button
-            variant='ghost'
-            size='sm'
-            isTouchSized
-            aria-label={t('waiting.revokeNamed', { email })}
-            disabled={revoke.isPending}
-            onClick={() => void send()}
-          >
+          <Button variant='ghost' size='sm' aria-label={t('waiting.revokeNamed', { email })} disabled={revoke.isPending} onClick={() => void send()}>
             {t('waiting.revoke')}
           </Button>
         </div>

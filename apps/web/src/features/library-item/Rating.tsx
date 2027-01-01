@@ -44,7 +44,7 @@ export function RatingInput({
           onClick={() => {
             onRate(star);
           }}
-          className='flex h-7 cursor-pointer items-center justify-center rounded-sm focus-ring max-sm:h-11 [&_svg]:size-5'
+          className='flex h-7 cursor-pointer items-center justify-center rounded-sm focus-ring pointer-coarse:h-11 [&_svg]:size-5'
         >
           <StarShape filled={star <= rating} />
         </button>

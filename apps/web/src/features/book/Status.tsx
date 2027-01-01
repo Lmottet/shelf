@@ -26,7 +26,7 @@ import { readingPosition } from '@/features/library-item/wording';
 import { useQuietLines } from '@/libs/quiet-lines';
 import { cn } from '@/utils/cn';
 
-import { Failure, FormButtons, touch, useEditing } from './Parts';
+import { Failure, FormButtons, useEditing } from './Parts';
 import { ReadingEntry } from './Readings';
 import { useWording } from './wording';
 
@@ -41,7 +41,7 @@ function MissingLength({ item }: Readonly<{ item: OwnLibraryItem }>) {
       <Button
         ref={opener('length')}
         variant='link'
-        className={`px-0 ${touch}`}
+        className='px-0'
         aria-label={t(`addLength.${names[format]}`)}
         onClick={() => {
           open('length');
@@ -101,7 +101,6 @@ function Resume({ item, change, onDone }: Readonly<{ item: OwnLibraryItem; chang
   return (
     <Button
       size='sm'
-      className={touch}
       disabled={change.isPending}
       onClick={() => {
         change.mutate({ readingId: ended.id, change: resumed }, { onSuccess: onDone });

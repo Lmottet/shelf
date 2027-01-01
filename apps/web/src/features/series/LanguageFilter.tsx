@@ -32,11 +32,9 @@ export function LanguageFilter({
             onPick(value === all ? undefined : value);
           }}
         >
-          <DropdownMenuRadioItem value={all} className='max-sm:min-h-11'>
-            {t('allLanguages')}
-          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={all}>{t('allLanguages')}</DropdownMenuRadioItem>
           {options.map(({ code, name }) => (
-            <DropdownMenuRadioItem key={code} value={code} className='max-sm:min-h-11'>
+            <DropdownMenuRadioItem key={code} value={code}>
               {name}
             </DropdownMenuRadioItem>
           ))}

@@ -32,7 +32,7 @@ function SeriesLinks({ series }: Readonly<{ series: Edition['series'] }>) {
       key={entry.series_id}
       to='/series/$seriesId'
       params={{ seriesId: entry.series_id }}
-      className='max-w-full rounded-sm text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 focus-ring hover:text-foreground max-sm:py-2'
+      className='max-w-full rounded-sm text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 focus-ring hover:text-foreground pointer-coarse:py-2'
     >
       {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
     </Link>
@@ -138,8 +138,12 @@ export function BookEntry({
             {edition.authors.map((author, index) => (
               <Fragment key={author.id}>
                 {/* The comma is kept with its name, so that it never starts a line. */}
-                <span className='inline-block max-sm:py-1.5'>
-                  <Link to='/authors/$authorId' params={{ authorId: author.id }} className='rounded-sm focus-ring hover:underline max-sm:py-1.5'>
+                <span className='inline-block pointer-coarse:py-1.5'>
+                  <Link
+                    to='/authors/$authorId'
+                    params={{ authorId: author.id }}
+                    className='rounded-sm focus-ring hover:underline pointer-coarse:py-1.5'
+                  >
                     {author.name}
                   </Link>
                   {index < edition.authors.length - 1 ? ',' : null}

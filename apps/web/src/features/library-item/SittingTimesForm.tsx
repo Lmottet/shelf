@@ -55,7 +55,6 @@ export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel,
         type='datetime-local'
         max={toClubTime(Date.now())}
         className='tabular h-9'
-        isTouchSized
         aria-invalid={isMissing && !value ? true : undefined}
         aria-describedby={isMissing && !value ? `${id}-${name}-error` : undefined}
         value={value}
@@ -78,11 +77,11 @@ export function SittingTimesForm({ startedAt, endedAt, isBusy, onSave, onCancel,
         {input('from', from)}
         {input('to', to)}
         <div className='flex flex-wrap gap-1'>
-          <Button type='submit' variant='outline' className='h-9' isTouchSized disabled={isBusy}>
+          <Button type='submit' variant='outline' className='h-9' disabled={isBusy}>
             {t('timer.save')}
           </Button>
           {onCancel ? (
-            <Button type='button' variant='ghost' className='h-9' isTouchSized disabled={isBusy} onClick={onCancel}>
+            <Button type='button' variant='ghost' className='h-9' disabled={isBusy} onClick={onCancel}>
               {t('cancel')}
             </Button>
           ) : null}

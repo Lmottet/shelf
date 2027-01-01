@@ -7,8 +7,6 @@ import type { Ownership } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
 
-const size = 'max-sm:h-11';
-
 const icons = { owned: BookCheck, wishlist: Bookmark, borrowed: Handshake } as const;
 
 /** Owned, Wishlist and borrowed, one press each. */
@@ -45,7 +43,6 @@ export function AddButtons({
               key={how}
               type={isSubmit ? 'submit' : 'button'}
               variant={how === lead ? 'default' : 'outline'}
-              className={size}
               disabled={isBusy}
               aria-label={isNamed ? t(`add.${how}Book`, { title }) : undefined}
               onClick={

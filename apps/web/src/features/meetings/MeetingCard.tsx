@@ -32,7 +32,7 @@ export function MeetingCard({ meeting, now, onOpen }: Readonly<{ meeting: Meetin
             onClick={() => {
               onOpen(linkId);
             }}
-            className={cn('block rounded-sm focus-ring hover:underline max-sm:py-1', isCancelled && 'line-through')}
+            className={cn('block rounded-sm touch-link focus-ring hover:underline', isCancelled && 'line-through')}
           >
             {formatMeetingDay(meeting.starts_at, language, now)}
           </Link>

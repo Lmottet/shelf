@@ -28,7 +28,6 @@ function Picker({ books, onPick }: Readonly<{ books: readonly OwnLibraryItem[]; 
         type='search'
         aria-label={t('findBook')}
         placeholder={t('findBook')}
-        isTouchSized
         value={typed}
         onChange={(event) => {
           setTyped(event.target.value);
@@ -70,7 +69,7 @@ function CloseButton() {
   const { t } = useTranslation('loans');
   return (
     <DialogClose asChild>
-      <Button variant='ghost' size='sm' className='justify-self-end' isTouchSized>
+      <Button variant='ghost' size='sm' className='justify-self-end'>
         {t('close')}
       </Button>
     </DialogClose>
@@ -119,7 +118,6 @@ function LendSteps({ onDone }: Readonly<{ onDone: () => void }>) {
               variant='link'
               size='sm'
               className='px-0'
-              isTouchSized
               onClick={() => {
                 setPickedId(null);
               }}

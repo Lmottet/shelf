@@ -229,7 +229,7 @@ export function ReferencePicker<Reference extends ChosenReference>({
       <Link
         to='/library/add'
         target='_blank'
-        className='inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-primary focus-ring hover:underline max-sm:py-3'
+        className='inline-flex items-center gap-1.5 self-start rounded-sm touch-link text-sm text-primary focus-ring hover:underline'
       >
         {t('add')}
         <ExternalLink aria-hidden className='size-3.5' />

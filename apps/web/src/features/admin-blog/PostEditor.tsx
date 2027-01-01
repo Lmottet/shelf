@@ -115,7 +115,9 @@ function TitleField({ form }: Readonly<{ form: ReturnType<typeof usePostForm>['f
   const { t } = useTranslation('adminBlog');
   return (
     <Field control={form.control} name='title' label={t('form.title')} rules={{ validate: (title) => title.trim() !== '' || 'form.titleRequired' }}>
-      {(field) => <Input autoComplete='off' maxLength={LIMITS.postTitle} aria-required className='text-lg font-semibold md:text-lg' {...field} />}
+      {(field) => (
+        <Input autoComplete='off' maxLength={LIMITS.postTitle} aria-required className='text-lg font-semibold pointer-coarse:text-lg' {...field} />
+      )}
     </Field>
   );
 }
@@ -140,7 +142,6 @@ function Writing({ post, form, values }: Readonly<{ post: AdminBlogPost; form: R
             type='button'
             size='sm'
             variant={isPreviewShown === isPreview ? 'outline' : 'ghost'}
-            isTouchSized
             aria-pressed={isPreviewShown === isPreview}
             onClick={() => {
               setIsPreviewAsked(isPreview);
@@ -195,12 +196,12 @@ function Offer({ copy, onRestore, onDiscard }: Readonly<{ copy: LocalCopy; onRes
     <div role='status' className='flex flex-col items-start gap-3 rounded-xl border bg-card p-4'>
       <p>{t('offer.text', { when: formatDateAndTime(new Date(copy.at).toISOString(), language) })}</p>
       <div className='flex flex-wrap gap-3'>
-        <Button type='button' isTouchSized onClick={onRestore}>
+        <Button type='button' onClick={onRestore}>
           {t('offer.restore')}
         </Button>
         <ConfirmDialog
           trigger={
-            <Button type='button' variant='outline' isTouchSized>
+            <Button type='button' variant='outline'>
               {t('offer.discard')}
             </Button>
           }
@@ -313,14 +314,13 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
         <form noValidate onSubmit={onSubmit} inert={offer !== null} className='flex flex-col gap-6'>
           <div className='sticky top-0 z-20 flex flex-col items-start gap-2 border-b bg-background py-3'>
             <div className='flex flex-wrap items-center gap-3'>
-              <Button type='submit' isTouchSized disabled={!isUnsaved || isBusy}>
+              <Button type='submit' disabled={!isUnsaved || isBusy}>
                 {t('save')}
               </Button>
               {isPublished ? (
                 <Button
                   type='button'
                   variant='outline'
-                  isTouchSized
                   disabled={isBusy}
                   onClick={() => {
                     unpublish.mutate();
@@ -332,7 +332,6 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
                 <Button
                   type='button'
                   variant='outline'
-                  isTouchSized
                   disabled={isBusy}
                   onClick={() => {
                     void submit(() => {
@@ -361,7 +360,7 @@ export function PostEditor({ post }: Readonly<{ post: AdminBlogPost }>) {
         <div className='border-t pt-5'>
           <ConfirmDialog
             trigger={
-              <Button variant='outline' className='text-destructive' isTouchSized disabled={isBusy}>
+              <Button variant='outline' className='text-destructive' disabled={isBusy}>
                 {t('delete.action')}
               </Button>
             }

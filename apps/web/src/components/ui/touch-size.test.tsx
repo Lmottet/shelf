@@ -5,27 +5,38 @@ import { Button } from './button';
 import { Input } from './input';
 import { NativeSelect } from './native-select';
 
-/** jsdom lays nothing out: the class is what makes a control 44 px on a phone. */
-describe('a control sized for touch', () => {
-  it('is taller on a phone', () => {
+/** jsdom lays nothing out: the class is what makes a control 44 px under a finger. */
+describe('a control under a finger', () => {
+  it('is 44 px high without being asked', () => {
     render(
       <>
-        <Button isTouchSized>Save</Button>
-        <Input aria-label='Name' isTouchSized />
-        <NativeSelect aria-label='Sort' isTouchSized />
+        <Button>Save</Button>
+        <Input aria-label='Name' />
+        <NativeSelect aria-label='Sort' />
       </>,
     );
-    expect(screen.getByRole('button')).toHaveClass('max-sm:h-11');
-    expect(screen.getByRole('textbox')).toHaveClass('max-sm:h-11');
-    expect(screen.getByRole('combobox')).toHaveClass('max-sm:h-11');
+    expect(screen.getByRole('button')).toHaveClass('pointer-coarse:min-h-11');
+    expect(screen.getByRole('textbox')).toHaveClass('pointer-coarse:min-h-11');
+    expect(screen.getByRole('combobox')).toHaveClass('pointer-coarse:min-h-11');
   });
 
-  it('is wider too when it is only an icon', () => {
+  it('has text large enough that iOS does not zoom on it', () => {
     render(
-      <Button size='icon-sm' isTouchSized aria-label='Remove'>
+      <>
+        <Input aria-label='Name' />
+        <NativeSelect aria-label='Sort' />
+      </>,
+    );
+    expect(screen.getByRole('textbox')).toHaveClass('pointer-coarse:text-base');
+    expect(screen.getByRole('combobox')).toHaveClass('pointer-coarse:text-base');
+  });
+
+  it('is as wide as it is high when it is only an icon', () => {
+    render(
+      <Button size='icon-sm' aria-label='Remove'>
         ×
       </Button>,
     );
-    expect(screen.getByRole('button')).toHaveClass('max-sm:size-11');
+    expect(screen.getByRole('button')).toHaveClass('pointer-coarse:min-w-11');
   });
 });

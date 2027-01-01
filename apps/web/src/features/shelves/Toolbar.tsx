@@ -33,7 +33,6 @@ export function refocusSearch(event: MouseEvent) {
 function Choice({ checked, count, onToggle, children }: Readonly<{ checked: boolean; count?: number; onToggle: () => void; children: ReactNode }>) {
   return (
     <DropdownMenuCheckboxItem
-      className='max-sm:min-h-11'
       checked={checked}
       onCheckedChange={onToggle}
       onSelect={(event) => {
@@ -98,7 +97,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
             // The first press shows its name; the next one ticks it.
             <DropdownMenuItem
               key={tag.id}
-              className='pl-8 max-sm:min-h-11'
+              className='pl-8'
               aria-label={t('app:spoiler.tag')}
               onSelect={(event) => {
                 event.preventDefault();
@@ -139,7 +138,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
             onChange({ q: q || undefined });
           }}
           // Beside the sort's 44 px button on a phone.
-          className='w-[calc(100%-3.125rem)] max-sm:h-11 sm:w-80'
+          className='w-[calc(100%-3.125rem)] sm:w-80'
         />
         <ToolbarMenu
           isIconOnPhone
@@ -157,7 +156,7 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
             }}
           >
             {sorts.map((one) => (
-              <DropdownMenuRadioItem key={one} value={one} className='max-sm:min-h-11'>
+              <DropdownMenuRadioItem key={one} value={one}>
                 {sortName(one)}
               </DropdownMenuRadioItem>
             ))}
@@ -172,7 +171,6 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                 aria-pressed={isOnlyReading}
                 // It stands alone for what is filtered, with no chip: a tick and the accent, not a shade.
                 className='aria-pressed:border-primary aria-pressed:bg-accent max-sm:gap-1'
-                isTouchSized
                 onClick={() => {
                   onChange({ status: isOnlyReading ? undefined : ['reading'] });
                 }}
@@ -274,7 +272,6 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
                   variant='secondary'
                   size='sm'
                   className='rounded-full'
-                  isTouchSized
                   aria-label={isHidden ? t('app:spoiler.removeFilter') : t('toolbar.remove', { name })}
                   onClick={(event) => {
                     refocusSearch(event);
@@ -293,7 +290,6 @@ export function Toolbar({ criteria, sort, sorts, onChange, onSort, isEmpty, item
             <Button
               variant='link'
               size='sm'
-              isTouchSized
               onClick={(event) => {
                 refocusSearch(event);
                 onChange({ ...noFilters, q: undefined });

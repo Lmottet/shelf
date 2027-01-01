@@ -59,10 +59,8 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel className='max-sm:h-11' onClick={onCancel}>
-            {cancel}
-          </AlertDialogCancel>
-          <AlertDialogAction variant={isHarmless ? 'default' : 'destructive'} className='max-sm:h-11' disabled={isBlocked} onClick={onConfirm}>
+          <AlertDialogCancel onClick={onCancel}>{cancel}</AlertDialogCancel>
+          <AlertDialogAction variant={isHarmless ? 'default' : 'destructive'} disabled={isBlocked} onClick={onConfirm}>
             {confirm}
           </AlertDialogAction>
         </AlertDialogFooter>

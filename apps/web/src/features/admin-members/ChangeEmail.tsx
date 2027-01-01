@@ -71,16 +71,16 @@ function ChangeEmailForm({ user, name, onChanged }: Readonly<{ user: UserSummary
               label={t('email.label')}
               rules={{ validate: (typed) => typed.trim() !== '' || 'invite.required' }}
             >
-              {(input) => <Input type='email' autoComplete='off' isTouchSized {...input} />}
+              {(input) => <Input type='email' autoComplete='off' {...input} />}
             </Field>
             {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
             <DialogFooter>
               <DialogClose asChild>
-                <Button type='button' variant='outline' isTouchSized>
+                <Button type='button' variant='outline'>
                   {t('cancel')}
                 </Button>
               </DialogClose>
-              <Button type='submit' isTouchSized disabled={change.isPending}>
+              <Button type='submit' disabled={change.isPending}>
                 {t('email.submit')}
               </Button>
             </DialogFooter>
@@ -97,7 +97,7 @@ export function ChangeEmail({ user, name }: Readonly<{ user: UserSummary; name: 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant='outline' size='sm' isTouchSized aria-label={t('email.named', { name })}>
+        <Button variant='outline' size='sm' aria-label={t('email.named', { name })}>
           {t('email.action')}
         </Button>
       </DialogTrigger>

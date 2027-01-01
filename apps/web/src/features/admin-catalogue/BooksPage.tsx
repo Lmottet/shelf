@@ -44,7 +44,6 @@ export function BooksPage({ q, onSearch }: Readonly<SearchPageProps>) {
         onChange={(value) => {
           onSearch(value || undefined);
         }}
-        className='max-sm:h-11'
       />
       {text && asked ? <Results text={asked} /> : null}
     </div>

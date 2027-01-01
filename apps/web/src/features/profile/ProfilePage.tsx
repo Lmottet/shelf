@@ -23,7 +23,7 @@ export function ProfilePage() {
         <SessionsSection />
         <DiscordSection />
         <div>
-          <Link to='/privacy' className='text-sm text-muted-foreground underline underline-offset-4'>
+          <Link to='/privacy' className='touch-link text-sm text-muted-foreground underline underline-offset-4'>
             {t('privacy')}
           </Link>
         </div>

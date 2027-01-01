@@ -38,7 +38,7 @@ export function GroupPage({ q, onSearch }: Readonly<{ q: string | undefined; onS
         onChange={(value) => {
           onSearch(value || undefined);
         }}
-        className='max-sm:h-11 lg:w-[calc(100%-18.5rem)]'
+        className='lg:w-[calc(100%-18.5rem)]'
       />
       {/* Always there, so that what a search found is announced. */}
       <p role='status' className='sr-only'>

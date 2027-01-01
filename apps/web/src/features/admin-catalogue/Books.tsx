@@ -73,7 +73,7 @@ function Book({ edition, facts, authors, open }: Readonly<{ edition: Edition; fa
               onClick={() => {
                 open(edition.id);
               }}
-              className='block rounded-sm text-primary focus-ring hover:underline max-sm:py-2'
+              className='block rounded-sm touch-link text-primary focus-ring hover:underline'
             >
               {edition.title}
             </Link>

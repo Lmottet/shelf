@@ -42,15 +42,7 @@ function Memo() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-sm'
-          className='ml-auto'
-          isTouchSized
-          aria-label={t('toolbar.memo')}
-          title={t('toolbar.memo')}
-        >
+        <Button type='button' variant='ghost' size='icon-sm' className='ml-auto' aria-label={t('toolbar.memo')} title={t('toolbar.memo')}>
           <CircleQuestionMark aria-hidden />
         </Button>
       </DialogTrigger>
@@ -147,7 +139,6 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
         type='button'
         variant='ghost'
         size='icon-sm'
-        isTouchSized
         aria-label={t(`toolbar.${command}`)}
         title={t(`toolbar.${command}`)}
         onClick={() => {
@@ -170,7 +161,6 @@ export function TextEditor({ postId, value, onChange, error }: Readonly<TextEdit
           type='button'
           variant='ghost'
           size='icon-sm'
-          isTouchSized
           aria-label={t('toolbar.image')}
           title={t('toolbar.image')}
           onClick={() => {

@@ -39,7 +39,7 @@ import { useMinutesLength } from './wording';
 const refOf = (held: RunningSitting) => ({ itemId: held.item_id, readingId: held.reading_id, sittingId: held.id });
 
 /** On a shelf, three books abreast on a phone: the icon alone, so that the menu stays beside it. */
-const onShelf = 'max-sm:size-11 max-sm:px-0';
+const onShelf = 'max-sm:size-9 max-sm:px-0 pointer-coarse:max-sm:min-w-11';
 
 const isTooLong = (error: unknown) => error instanceof ApiError && error.code === 'sitting_too_long';
 
@@ -68,7 +68,6 @@ function Toggle({ isPaused, title, isBusy, onPause, onResume }: Readonly<ToggleP
       variant='outline'
       size='sm'
       className='h-9'
-      isTouchSized
       disabled={isBusy}
       aria-label={t(isPaused ? 'timer.resumeBook' : 'timer.pauseBook', { title })}
       onClick={isPaused ? onResume : onPause}
@@ -88,14 +87,7 @@ function RunningButtons({ isPaused, title, isBusy, isOld, onPause, onResume, onS
   return (
     <div className='flex flex-wrap items-center gap-2'>
       {onStop ? (
-        <Button
-          size='sm'
-          className={isCompact ? onShelf : 'h-9'}
-          isTouchSized={!isCompact}
-          disabled={isBusy}
-          aria-label={t('timer.stopBook', { title })}
-          onClick={onStop}
-        >
+        <Button size='sm' className={isCompact ? onShelf : 'h-9'} disabled={isBusy} aria-label={t('timer.stopBook', { title })} onClick={onStop}>
           <Square aria-hidden />
           <span className={isCompact ? 'max-sm:sr-only' : undefined}>{t(isCompact ? 'timer.stopShort' : 'timer.stop')}</span>
         </Button>
@@ -196,10 +188,10 @@ function StopForm({ asks, isBusy, overdue, started, discard, onStop, onCancel }:
   return (
     <form noValidate onSubmit={submit} className='flex flex-wrap items-center gap-2'>
       {fields}
-      <Button type='submit' size='sm' className='h-9' isTouchSized disabled={isBusy}>
+      <Button type='submit' size='sm' className='h-9' disabled={isBusy}>
         {t('timer.confirmStop')}
       </Button>
-      <Button type='button' variant='ghost' className='h-9' isTouchSized disabled={isBusy} onClick={onCancel}>
+      <Button type='button' variant='ghost' className='h-9' disabled={isBusy} onClick={onCancel}>
         {t('cancel')}
       </Button>
       {/* For a timer started by mistake. */}
@@ -232,7 +224,6 @@ function Stopped({ itemId, readingId, sitting, onSaved, isCompact }: Readonly<St
           <Button
             variant='link'
             className='px-0'
-            isTouchSized
             onClick={() => {
               setIsFixing(true);
             }}
@@ -272,7 +263,7 @@ function Discard({ isBusy, onDiscard }: Readonly<{ isBusy: boolean; onDiscard: (
   return (
     <ConfirmDialog
       trigger={
-        <Button type='button' variant='ghost' className='h-9' isTouchSized disabled={isBusy}>
+        <Button type='button' variant='ghost' className='h-9' disabled={isBusy}>
           {t('timer.discard')}
         </Button>
       }
@@ -320,7 +311,6 @@ function Start({ title, running, isBusy, onStart, onAsking, isCompact }: Readonl
         variant='outline'
         size='sm'
         className={isCompact ? onShelf : 'h-9'}
-        isTouchSized={!isCompact}
         disabled={isBusy}
         aria-label={t('timer.startBook', { title })}
         onClick={() => {

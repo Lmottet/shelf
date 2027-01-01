@@ -20,7 +20,7 @@ function NoBooks({ year }: Readonly<{ year: number | null }>) {
         ) : (
           <div className='flex flex-col items-start gap-2'>
             <p>{t('books.never')}</p>
-            <Link to='/library' className='rounded-sm text-primary underline underline-offset-4 focus-ring max-sm:py-2'>
+            <Link to='/library' className='rounded-sm touch-link text-primary underline underline-offset-4 focus-ring'>
               {t('books.toLibrary')}
             </Link>
           </div>

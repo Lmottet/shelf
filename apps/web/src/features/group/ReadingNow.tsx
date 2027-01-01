@@ -34,7 +34,7 @@ export function ReadingNow() {
               <Link
                 to='/libraries/$libraryId'
                 params={{ libraryId: person.library_id }}
-                className='rounded-sm focus-ring hover:underline max-sm:inline-block max-sm:py-2'
+                className='rounded-sm touch-link focus-ring hover:underline pointer-coarse:inline-block'
               >
                 {person.user.display_name}
               </Link>

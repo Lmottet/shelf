@@ -222,3 +222,11 @@
     @apply border-b py-2 pr-4 text-left align-top;
   }
 }
+
+/* A link or text control under a finger: 44 px to press. On an inline element the padding only
+   widens where it can be pressed; on a block it also spaces the rows. */
+@utility touch-link {
+  @media (pointer: coarse) {
+    padding-block: max(0px, calc((2.75rem - 1lh) / 2));
+  }
+}

@@ -90,7 +90,6 @@ function Row({ suggestion, asker, onAccept, onReject, onRejected, onDecided }: R
           <Button
             variant='outline'
             size='sm'
-            isTouchSized
             aria-label={t('suggestion.acceptNamed', { name })}
             disabled={reject.isPending}
             onClick={(event) => {
@@ -103,7 +102,6 @@ function Row({ suggestion, asker, onAccept, onReject, onRejected, onDecided }: R
           <Button
             variant='ghost'
             size='sm'
-            isTouchSized
             aria-label={t('suggestion.rejectNamed', { name })}
             disabled={reject.isPending}
             onClick={() => void turnDown()}

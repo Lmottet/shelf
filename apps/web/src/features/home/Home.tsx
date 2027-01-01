@@ -101,7 +101,7 @@ function NoBooks({ isLibraryEmpty }: Readonly<{ isLibraryEmpty: boolean }>) {
   const { t } = useTranslation('home');
   return (
     <EmptyState message={t(isLibraryEmpty ? 'emptyLibrary' : 'noneReading')}>
-      <Button asChild variant={isLibraryEmpty ? 'default' : 'outline'} isTouchSized>
+      <Button asChild variant={isLibraryEmpty ? 'default' : 'outline'}>
         {isLibraryEmpty ? (
           <Link to='/library/add'>
             <Plus aria-hidden />

@@ -118,7 +118,7 @@ function FinishButton({ title, isQuiet, isShelf, isBusy, onFinish }: Readonly<Fi
     <Button
       variant={isQuiet ? 'ghost' : 'outline'}
       size='sm'
-      className={isShelf ? 'max-sm:size-11 max-sm:px-0' : 'h-9 max-sm:h-11'}
+      className={isShelf ? 'max-sm:size-9 max-sm:px-0 pointer-coarse:max-sm:min-w-11' : undefined}
       disabled={isBusy}
       aria-label={t('actions.finishBook', { title })}
       onClick={onFinish}
@@ -159,7 +159,6 @@ function After({ item, page, said, isUndoable, wasTimed, isAskingFinished, isLen
           <Button
             variant='ghost'
             size='sm'
-            isTouchSized
             disabled={change.isPending}
             aria-label={t('actions.undoBook', { title: item.edition.title })}
             onClick={() => {

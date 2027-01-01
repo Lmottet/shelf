@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAddQuote, useChangeQuote, useQuotes, useRemoveQuote } from '@/domain/library-item/record';
 
-import { bare, Failure, field, filled, FormButtons, RowMenu, Section, touch, useEditing } from './Parts';
+import { bare, Failure, filled, FormButtons, RowMenu, Section, useEditing } from './Parts';
 
 /** A passage as copied, with where it is and what you said of it. */
 export function QuoteText({ quote }: Readonly<{ quote: Quote }>) {
@@ -88,7 +88,7 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
           <div className='flex flex-wrap items-start gap-3'>
             <Field control={form.control} name='kind' label={t('where')} className='gap-1.5'>
               {(input) => (
-                <NativeSelect className={field} {...input}>
+                <NativeSelect {...input}>
                   <NativeSelectOption value='page'>{t('page')}</NativeSelectOption>
                   <NativeSelectOption value='chapter'>{t('chapter')}</NativeSelectOption>
                 </NativeSelect>
@@ -98,7 +98,7 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
               {(input) => (
                 <Input
                   inputMode='numeric'
-                  className={`tabular w-24 ${field}`}
+                  className='tabular w-24'
                   {...input}
                   onChange={(event) => {
                     input.onChange(event.target.value.trim());
@@ -118,7 +118,7 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
                 <FormControl>
                   <Switch ref={input.ref} checked={input.value} onCheckedChange={input.onChange} onBlur={input.onBlur} />
                 </FormControl>
-                <FormLabel className='max-sm:py-3'>{t('spoiler')}</FormLabel>
+                <FormLabel className='pointer-coarse:py-3'>{t('spoiler')}</FormLabel>
               </FormItem>
             )}
           />
@@ -146,7 +146,7 @@ export function Quotes({ item }: Readonly<{ item: OwnLibraryItem }>) {
       ref={opener('new')}
       variant='ghost'
       size='sm'
-      className={held.length > 0 ? `-mr-3 ${touch}` : bare}
+      className={held.length > 0 ? '-mr-3' : bare}
       onClick={() => {
         open('new');
       }}

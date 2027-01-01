@@ -10,7 +10,7 @@ export function ToolbarMenu({ label, isIconOnPhone, children }: Readonly<{ label
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant='outline' className={isIconOnPhone ? 'max-sm:size-11 max-sm:px-0' : 'max-sm:h-11 max-sm:gap-1'}>
+        <Button variant='outline' className={isIconOnPhone ? 'max-sm:size-9 max-sm:px-0 pointer-coarse:max-sm:min-w-11' : 'max-sm:gap-1'}>
           {isIconOnPhone ? <ArrowUpDown aria-hidden className='sm:hidden' /> : null}
           <span className={isIconOnPhone ? 'max-sm:sr-only' : undefined}>{label}</span>
           <ChevronDown aria-hidden className={isIconOnPhone ? 'max-sm:hidden' : undefined} />

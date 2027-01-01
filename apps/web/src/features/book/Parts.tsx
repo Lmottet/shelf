@@ -11,14 +11,12 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/utils/cn';
 
-export const field = 'h-9 max-sm:h-11';
-export const touch = 'max-sm:h-11';
 export const textLink = 'rounded-sm font-medium text-primary underline underline-offset-4 focus-ring';
 
 /** A section with something in it takes a row of its own, under a rule. */
 export const filled = 'basis-full border-t pt-4';
 /** An empty one is only the button that fills it: they share a last row. */
-export const bare = `relative -left-2.5 order-2 ${touch}`;
+export const bare = 'relative -left-2.5 order-2';
 
 /** One part of the page under its own heading, with what can be added to it beside the heading. */
 export function Section({
@@ -89,7 +87,6 @@ export function RowMenu({
             variant='ghost'
             size='icon-sm'
             className='-mr-2 shrink-0'
-            isTouchSized
             aria-label={t('actionsOn', { reading: name })}
           >
             <Ellipsis aria-hidden />
@@ -139,11 +136,11 @@ export function FormButtons({ isBusy, onCancel, className }: Readonly<{ isBusy: 
   const { t } = useTranslation('book');
   return (
     <div className={cn('flex gap-1', className)}>
-      <Button type='submit' variant='outline' className={field} disabled={isBusy}>
+      <Button type='submit' variant='outline' disabled={isBusy}>
         {t('save')}
       </Button>
       {onCancel ? (
-        <Button type='button' variant='ghost' className={field} disabled={isBusy} onClick={onCancel}>
+        <Button type='button' variant='ghost' disabled={isBusy} onClick={onCancel}>
           {t('cancel')}
         </Button>
       ) : null}

@@ -44,7 +44,7 @@ function Row({ meeting, now, onOpen }: Readonly<{ meeting: MeetingSummary; now: 
             onClick={() => {
               onOpen(linkId);
             }}
-            className={cn('block rounded-sm text-primary focus-ring hover:underline max-sm:py-2', isCancelled && 'line-through')}
+            className={cn('block rounded-sm touch-link text-primary focus-ring hover:underline', isCancelled && 'line-through')}
           >
             {formatMeetingDay(meeting.starts_at, language, now)}
           </Link>
@@ -85,7 +85,7 @@ function Section({ title, meetings, now, onOpen }: Readonly<ListProps & { title:
 function NewMeetingButton() {
   const { t } = useTranslation('adminMeetings');
   return (
-    <Button asChild isTouchSized>
+    <Button asChild>
       <Link to='/admin/meetings/new'>{t('new')}</Link>
     </Button>
   );

@@ -54,7 +54,7 @@ export function StartReading({ item, page, again = false, isLead = false, isOnSh
         <Button
           variant={isLead ? 'default' : 'outline'}
           size='sm'
-          className={cn('max-sm:h-11', isOnShelf && 'max-sm:px-2 max-sm:text-xs max-sm:has-[>svg]:px-2')}
+          className={cn('', isOnShelf && 'max-sm:px-2 max-sm:text-xs max-sm:has-[>svg]:px-2')}
           disabled={start.isPending}
           aria-label={label}
           onClick={begin}

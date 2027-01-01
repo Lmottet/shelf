@@ -39,7 +39,7 @@ export function JustAdded({ onAsk }: Readonly<{ onAsk: (itemId: string) => void 
                       <Button
                         variant='link'
                         size='sm'
-                        className='h-auto whitespace-normal max-sm:min-h-11'
+                        className='h-auto whitespace-normal'
                         aria-label={t('whoLentBook', { title: book.title })}
                         onClick={() => {
                           onAsk(book.itemId);

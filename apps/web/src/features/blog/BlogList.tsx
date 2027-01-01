@@ -20,7 +20,7 @@ function Languages({ picked }: Readonly<{ picked: Language | undefined }>) {
           href={blogListHref(code)}
           lang={code}
           aria-current={code === picked ? 'page' : undefined}
-          className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground max-sm:py-3'
+          className='-mb-px border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground focus-ring hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground pointer-coarse:py-3'
         >
           {code ? t(`app:language.names.${code}`) : t('all')}
         </a>
@@ -94,7 +94,7 @@ export function BlogList({
       {isEmptyBlog ? null : (
         <div className='flex flex-wrap items-center justify-between gap-4 border-t pt-5'>
           {nextCursor ? (
-            <Button asChild variant='outline' isTouchSized>
+            <Button asChild variant='outline'>
               <a href={blogListHref(picked, nextCursor)}>{t('older')}</a>
             </Button>
           ) : (

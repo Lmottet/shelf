@@ -27,7 +27,7 @@ export function StatsPage({ choice, onChoose }: Readonly<{ choice: YearChoice; o
 
   return (
     <div className='flex flex-col gap-5'>
-      <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
         <PageTitle>{t('title')}</PageTitle>
         <YearSelect year={year} stats={stats.data} onChoose={onChoose} />
       </div>

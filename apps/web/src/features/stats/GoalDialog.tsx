@@ -63,7 +63,7 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
           <fieldset className='flex gap-5'>
             <legend className='mb-2 text-sm font-medium'>{t('goal.unit')}</legend>
             {Object.values(GoalUnit).map((value) => (
-              <label key={value} className='flex min-h-9 cursor-pointer items-center gap-2 text-sm max-sm:min-h-11'>
+              <label key={value} className='flex min-h-9 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11'>
                 <input type='radio' value={value} className='size-4 accent-primary' {...form.register('unit')} />
                 {t(value === 'books' ? 'goal.inBooks' : 'goal.inPages')}
               </label>
@@ -78,7 +78,7 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
               validate: (typed) => (Number.isSafeInteger(Number(typed)) && Number(typed) >= 1 && Number(typed) <= maximums[unit]) || 'goal.range',
             }}
           >
-            {(input) => <Input type='number' inputMode='numeric' isTouchSized {...input} />}
+            {(input) => <Input type='number' inputMode='numeric' {...input} />}
           </Field>
           {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
           <DialogFooter>
@@ -87,7 +87,6 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
                 type='button'
                 variant='ghost'
                 className='text-destructive sm:mr-auto'
-                isTouchSized
                 disabled={isBusy}
                 onClick={() => {
                   remove.mutate(undefined, {
@@ -102,11 +101,11 @@ function GoalForm({ year, goal, onClose }: Readonly<{ year: number; goal: YearGo
               </Button>
             ) : null}
             <DialogClose asChild>
-              <Button type='button' variant='outline' isTouchSized disabled={isBusy}>
+              <Button type='button' variant='outline' disabled={isBusy}>
                 {t('cancel')}
               </Button>
             </DialogClose>
-            <Button type='submit' isTouchSized disabled={isBusy}>
+            <Button type='submit' disabled={isBusy}>
               {t('save')}
             </Button>
           </DialogFooter>

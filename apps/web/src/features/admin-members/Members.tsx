@@ -22,14 +22,7 @@ function NewSignIn({ email }: Readonly<{ email: string }>) {
   const { outcome, copy } = useCopy(message);
   return (
     <>
-      <Button
-        variant='outline'
-        size='sm'
-        className='self-start'
-        isTouchSized
-        aria-label={t('message.copyNamed', { email })}
-        onClick={() => void copy()}
-      >
+      <Button variant='outline' size='sm' className='self-start' aria-label={t('message.copyNamed', { email })} onClick={() => void copy()}>
         {t('message.copy')}
       </Button>
       <CopyOutcome outcome={outcome} />
@@ -86,7 +79,7 @@ function Row({ user, onRemoved }: Readonly<{ user: UserSummary; onRemoved: () =>
           <DisableMember user={user} name={name} />
           <ConfirmDialog
             trigger={
-              <Button variant='ghost' size='sm' className='text-destructive' isTouchSized aria-label={t('remove.named', { name })}>
+              <Button variant='ghost' size='sm' className='text-destructive' aria-label={t('remove.named', { name })}>
                 {t('remove.action')}
               </Button>
             }

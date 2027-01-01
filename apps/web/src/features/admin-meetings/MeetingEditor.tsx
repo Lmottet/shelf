@@ -108,7 +108,7 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
           {!isCancelled && isUpcoming ? (
             <ConfirmDialog
               trigger={
-                <Button variant='outline' isTouchSized disabled={isBusy}>
+                <Button variant='outline' disabled={isBusy}>
                   {t('cancel.action')}
                 </Button>
               }
@@ -123,7 +123,7 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
           ) : null}
           <ConfirmDialog
             trigger={
-              <Button variant='outline' className='text-destructive' isTouchSized disabled={isBusy}>
+              <Button variant='outline' className='text-destructive' disabled={isBusy}>
                 {t('delete.action')}
               </Button>
             }

@@ -80,7 +80,6 @@ export function PosterField({ postId, images, posterId, alt, onPick, onAlt, erro
         <Button
           type='button'
           variant='outline'
-          isTouchSized
           disabled={upload.isPending}
           onClick={() => {
             pickerRef.current?.click();
@@ -92,7 +91,6 @@ export function PosterField({ postId, images, posterId, alt, onPick, onAlt, erro
           <Button
             type='button'
             variant='ghost'
-            isTouchSized
             onClick={() => {
               onPick(null);
               onAlt('');

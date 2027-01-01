@@ -24,7 +24,7 @@ import { useOtherMembers } from '@/domain/member/queries';
 import { useAskLender } from '@/features/library-item/LenderAsk';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 
-import { Failure, field, filled, FormButtons, RowMenu, Section, touch, unlabelled, useEditing } from './Parts';
+import { Failure, filled, FormButtons, RowMenu, Section, unlabelled, useEditing } from './Parts';
 import { useWording } from './wording';
 
 /** A Loan of yours or to you, whoever recorded it. */
@@ -98,7 +98,7 @@ function useWhereabouts(ownership: OwnLibraryItem['ownership'], open: LoanLine |
 
 function Press({ label, isBusy, onClick, icon: Icon }: Readonly<{ label: string; isBusy: boolean; onClick: () => void; icon?: LucideIcon }>) {
   return (
-    <Button variant='outline' size='sm' className={touch} disabled={isBusy} onClick={onClick}>
+    <Button variant='outline' size='sm' disabled={isBusy} onClick={onClick}>
       {Icon ? <Icon aria-hidden /> : null}
       {label}
     </Button>
@@ -264,7 +264,7 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
             {loan.whoCanChange === 'member-or-name' ? (
               <Field control={form.control} name='person' label={t('libraryItem:loan.borrower')} className='gap-1.5'>
                 {(input) => (
-                  <NativeSelect className={field} {...input} value={picked}>
+                  <NativeSelect {...input} value={picked}>
                     {members.map((user) => (
                       <NativeSelectOption key={user.id} value={user.id}>
                         {user.display_name}
@@ -283,11 +283,11 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
                 rules={{ validate: (name) => name.trim() !== '' || 'libraryItem:loan.nameRequired' }}
                 className='gap-1.5'
               >
-                {(input) => <Input autoComplete='off' maxLength={LIMITS.borrowerName} className={field} {...input} />}
+                {(input) => <Input autoComplete='off' maxLength={LIMITS.borrowerName} {...input} />}
               </Field>
             ) : null}
             <Field control={form.control} name='since' label={t('libraryItem:loan.since')} rules={{ deps: 'back' }} className='gap-1.5'>
-              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+              {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
             </Field>
             <Field
               control={form.control}
@@ -296,7 +296,7 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
               rules={{ validate: (back, { since }) => !back || !since || back >= since || 'returnedBefore' }}
               className='gap-1.5'
             >
-              {(input) => <Input type='date' max={today()} className={`tabular ${field}`} {...input} />}
+              {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
             </Field>
             <FormButtons isBusy={change.isPending} onCancel={onClose} className={unlabelled} />
           </div>

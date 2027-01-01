@@ -124,7 +124,7 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
               type='button'
               variant='secondary'
               size='sm'
-              className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
+              className='h-auto min-h-8 whitespace-normal'
               onClick={() => {
                 pick(author);
               }}
@@ -137,7 +137,7 @@ export function AuthorsField({ chosen, onChange, typed, onType, isOrdered = fals
               type='button'
               variant='outline'
               size='sm'
-              className='h-auto min-h-8 whitespace-normal max-sm:min-h-11'
+              className='h-auto min-h-8 whitespace-normal'
               onClick={() => {
                 pick({ name });
               }}
