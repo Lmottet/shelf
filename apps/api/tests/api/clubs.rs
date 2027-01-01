@@ -149,11 +149,11 @@ async fn every_read_of_someone_else_is_closed_outside_the_circle(pool: PgPool) {
     let club = club(&u).await;
     join(&u, &club, &u.ann).await;
     join(&u, &club, &u.bob).await;
-    let bob = set_display_name(&u, &u.bob, "Bob").await.to_string();
+    let bob = set_display_name(&u, &u.bob, "Bob").await;
     let edition = shared_edition(&u.pool, "9780306406157", "Dune").await;
     let item = add_to_library(&u, &u.bob, edition, "owned").await;
     create_reading(&u, &u.bob, &item, json!({})).await;
-    let library = library_id(&u, &u.bob).await.to_string();
+    let library = library_id(&u, &u.bob).await;
 
     let routes = openapi_paths("GET", "/libraries/{id}");
     assert!(routes.len() >= 6, "{routes:?}");

@@ -47,7 +47,6 @@ async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
     let (status, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
     // Only its Organisers may write it.
     let mut expected = expected;
-    let mut detail = detail;
     expected["can_manage"] = json!(false);
     detail["can_manage"] = json!(false);
     assert_eq!((status, got), (200, detail));
