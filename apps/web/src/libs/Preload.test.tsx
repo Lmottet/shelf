@@ -78,7 +78,7 @@ describe('preloading a page', () => {
   });
 
   it('then opening it asks the read once', async () => {
-    const { user } = renderApp('/group', en);
+    const { user } = renderApp('/circle', en);
 
     const link = await screen.findByRole('link', { name: /Grace/ });
     await user.hover(link);
@@ -130,7 +130,7 @@ describe('preloading a page', () => {
     const viewUrl = apiUrl(getViewLibraryUrl(':id'));
     const refusal = aProblem(status, code);
     server.use(http.get(viewUrl, () => problemResponse(refusal)));
-    const { router, user } = renderApp('/group', en);
+    const { router, user } = renderApp('/circle', en);
     const link = await screen.findByRole('link', { name: /Grace/ });
 
     await user.hover(link);
@@ -138,8 +138,8 @@ describe('preloading a page', () => {
       expect(timesAsked(getViewLibraryUrl(graceId))).toBeGreaterThan(0);
     });
     await settle();
-    expect(router.state.location.pathname).toBe('/group');
-    expect(screen.getByRole('heading', { level: 1, name: 'The group' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/circle');
+    expect(screen.getByRole('heading', { level: 1, name: 'Circle' })).toBeInTheDocument();
 
     await user.click(link);
     expect(await said()).toBeInTheDocument();

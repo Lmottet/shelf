@@ -25,5 +25,13 @@
     "books_other": "books this year",
     "pages_one": "page this year",
     "pages_other": "pages this year"
+  },
+  "invitation": {
+    "titleBy": "{{name}} invites you to {{club}}",
+    "title": "You’re invited to {{club}}",
+    "people": "In it: {{names}}",
+    "opens": "If you join, everyone in it can see your library: books, readings, ratings, notes and quotes. Your reading times stay yours.",
+    "accept": "Join",
+    "decline": "Decline"
   }
 }

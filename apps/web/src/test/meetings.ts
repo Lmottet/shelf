@@ -14,6 +14,8 @@ export function aMeeting(changes: Partial<Meeting> = {}): Meeting {
     going: [],
     not_going: [],
     no_answer: [],
+    club: { id: 'c1', name: 'Les mardis' },
+    can_manage: true,
     ...changes,
   };
 }
@@ -26,14 +28,5 @@ export function meetingReads(held: () => readonly Meeting[] = () => []) {
       const meeting = held().find((one) => one.id === params.id);
       return meeting ? HttpResponse.json(meeting) : problemResponse(aProblem(404, 'not_found'));
     }),
-  ];
-}
-
-/** Admin mode opens on the Meetings: an empty list, and the one of `adminPages`. */
-export function adminMeetingReads() {
-  const meeting = aMeeting();
-  return [
-    http.get(apiUrl(getListMeetingsUrl()), () => HttpResponse.json([])),
-    http.get(apiUrl(getGetMeetingUrl(meeting.id)), () => HttpResponse.json(meeting)),
   ];
 }

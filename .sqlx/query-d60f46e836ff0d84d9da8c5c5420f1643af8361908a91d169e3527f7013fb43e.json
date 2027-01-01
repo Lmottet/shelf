@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.display_name::text AS display_name, p.organiser,\n                  (u.organiser OR u.role = 'admin') AS \"allowed!\"\n           FROM book_club_people p\n           JOIN users u ON u.id = p.user_id\n           WHERE p.club_id = $1\n           ORDER BY u.display_name, u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "organiser",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "book_club_people",
+            "name": "organiser"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "allowed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "d60f46e836ff0d84d9da8c5c5420f1643af8361908a91d169e3527f7013fb43e"
+}

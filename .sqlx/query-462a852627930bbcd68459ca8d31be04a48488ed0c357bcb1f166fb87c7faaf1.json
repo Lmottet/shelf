@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO book_clubs (id, name, created_at, updated_at) VALUES ($1, $2, $3, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "462a852627930bbcd68459ca8d31be04a48488ed0c357bcb1f166fb87c7faaf1"
+}

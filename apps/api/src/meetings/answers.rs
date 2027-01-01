@@ -2,7 +2,7 @@
 //! no Answer. Every write takes the Meeting's lock, so an Answer can't slip in
 //! beside a cancellation or a new start.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
@@ -10,12 +10,13 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{Meeting, MeetingRow, MeetingSummary, add_references, lock_open};
+use super::{For, Meeting, MeetingRow, MeetingSummary, add_references, lock_open};
 use crate::{
-    auth::{AdminUser, AuthUser, Role},
+    auth::AuthUser,
+    clubs,
     error::{ApiError, Problem},
     extract::{Json, Path},
-    ids::{MeetingId, UserId},
+    ids::{BookClubId, MeetingId, UserId},
     state::AppState,
 };
 
@@ -53,7 +54,7 @@ pub(crate) struct Attendee {
 #[derive(Serialize, ToSchema)]
 pub(crate) struct MeetingAnswer {
     user: Attendee,
-    /// Whether an Admin set this Answer last.
+    /// Whether an Organiser set this Answer last.
     set_by_admin: bool,
 }
 
@@ -78,14 +79,18 @@ pub(super) async fn summaries(
                   count(*) FILTER (WHERE a.user_id IS NULL) AS "no_answer!",
                   bool_or(a.going) FILTER (WHERE u.id = $2) AS mine
            FROM unnest($1::uuid[]) AS m (id)
+           JOIN meetings meeting ON meeting.id = m.id
            CROSS JOIN users u
            LEFT JOIN meeting_answers a ON a.meeting_id = m.id AND a.user_id = u.id
-           WHERE u.disabled_at IS NULL OR a.user_id IS NOT NULL
+           WHERE a.user_id IS NOT NULL
+              OR (u.disabled_at IS NULL
+                  AND EXISTS (SELECT 1 FROM book_club_people p
+                              WHERE p.club_id = meeting.club_id AND p.user_id = u.id))
            GROUP BY m.id"#,
         &ids,
         viewer.get(),
     )
-    .fetch_all(db)
+    .fetch_all(&mut *db)
     .await?
     .into_iter()
     .map(|r| {
@@ -97,11 +102,20 @@ pub(super) async fn summaries(
         (r.id, (counts, r.mine))
     })
     .collect();
+    let organised: HashSet<Uuid> = sqlx::query_scalar!(
+        "SELECT club_id FROM book_club_people WHERE user_id = $1 AND organiser",
+        viewer.get(),
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .collect();
     Ok(rows
         .into_iter()
         .map(|row| {
             let (counts, mine) = tallies.remove(&row.id).unwrap_or_default();
-            row.summary(counts, mine.map(Answer::of))
+            let can_manage = organised.contains(&row.club_id);
+            row.summary(counts, mine.map(Answer::of), can_manage)
         })
         .collect())
 }
@@ -117,9 +131,13 @@ pub(super) async fn detail(
                   a.going AS "going?", a.set_by_admin AS "set_by_admin?"
            FROM users u
            LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
-           WHERE u.disabled_at IS NULL OR a.user_id IS NOT NULL
+           WHERE a.user_id IS NOT NULL
+              OR (u.disabled_at IS NULL
+                  AND EXISTS (SELECT 1 FROM book_club_people p
+                              WHERE p.club_id = $2 AND p.user_id = u.id))
            ORDER BY u.display_name, u.id"#,
         row.id,
+        row.club_id,
     )
     .fetch_all(&mut *db)
     .await?;
@@ -149,11 +167,14 @@ pub(super) async fn detail(
         not_going: count(&not_going),
         no_answer: count(&no_answer),
     };
+    let organiser = clubs::standing(db, BookClubId::from(row.club_id), viewer.id)
+        .await?
+        .organiser;
     let mut meeting = Meeting {
-        summary: row.summary(counts, mine),
+        summary: row.summary(counts, mine, organiser),
         going,
         not_going,
-        no_answer: matches!(viewer.role, Role::Admin).then_some(no_answer),
+        no_answer: organiser.then_some(no_answer),
     };
     add_references(db, std::slice::from_mut(&mut meeting.summary)).await?;
     Ok(meeting)
@@ -214,10 +235,14 @@ pub(super) async fn users_answering(
     going: Option<bool>,
 ) -> Result<Vec<UserId>, ApiError> {
     let users = sqlx::query_scalar!(
-        "SELECT u.id FROM users u
+        r#"SELECT u.id AS "id!" FROM users u
          LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
          WHERE a.going IS NOT DISTINCT FROM $2
-           AND (u.disabled_at IS NULL OR a.user_id IS NOT NULL)",
+           AND (a.user_id IS NOT NULL
+                OR (u.disabled_at IS NULL
+                    AND EXISTS (SELECT 1 FROM book_club_people p
+                                JOIN meetings m ON m.club_id = p.club_id
+                                WHERE m.id = $1 AND p.user_id = u.id)))"#,
         meeting,
         going,
     )
@@ -249,7 +274,7 @@ pub(crate) async fn answer(
     Json(input): Json<AnswerInput>,
 ) -> Result<Json<Meeting>, ApiError> {
     let mut tx = state.db.begin().await?;
-    let open = lock_open(&mut tx, id).await?;
+    let open = lock_open(&mut tx, id, user.id, For::Anyone).await?;
     // Read under the lock: a start moved meanwhile is the one that counts.
     if state.clock.now() >= open.details.starts_at {
         return Err(ApiError::MeetingStarted);
@@ -261,27 +286,36 @@ pub(crate) async fn answer(
     Ok(Json(meeting))
 }
 
-/// An Admin's write of someone else's Answer, at any time.
+/// An Organiser's write of someone else's Answer, at any time.
 async fn record(
-    admin: AdminUser,
+    organiser: AuthUser,
     state: AppState,
     id: MeetingId,
     user: UserId,
     going: Option<bool>,
 ) -> Result<Json<Meeting>, ApiError> {
     let mut tx = state.db.begin().await?;
-    lock_open(&mut tx, id).await?;
-    // Held, so they can't be removed before the Answer is written.
+    let open = lock_open(&mut tx, id, organiser.id, For::Organisers).await?;
+    // Held, so they can't be removed before the Answer is written. Only for
+    // someone in the club, or who answered while they were.
     sqlx::query_scalar!(
-        "SELECT id FROM users WHERE id = $1 FOR KEY SHARE",
-        user.get()
+        "SELECT u.id FROM users u
+         WHERE u.id = $1
+           AND (EXISTS (SELECT 1 FROM book_club_people p
+                        WHERE p.club_id = $2 AND p.user_id = u.id)
+                OR EXISTS (SELECT 1 FROM meeting_answers a
+                           WHERE a.meeting_id = $3 AND a.user_id = u.id))
+         FOR KEY SHARE OF u",
+        user.get(),
+        open.club.get(),
+        id.get(),
     )
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
     write(&mut tx, id, user, going, true, &state).await?;
     let row = row(&mut tx, id).await?;
-    let meeting = detail(&mut tx, row, &admin.0).await?;
+    let meeting = detail(&mut tx, row, &organiser).await?;
     tx.commit().await?;
     Ok(Json(meeting))
 }
@@ -301,17 +335,18 @@ async fn record(
     request_body = AnswerInput,
     responses(
         (status = 200, description = "The Meeting with the Answer in it", body = Meeting),
+        (status = 403, description = "Not an Organiser of its club, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Meeting or User", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Meeting is cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn set(
-    admin: AdminUser,
+    organiser: AuthUser,
     State(state): State<AppState>,
     Path((id, user)): Path<(MeetingId, UserId)>,
     Json(input): Json<AnswerInput>,
 ) -> Result<Json<Meeting>, ApiError> {
-    record(admin, state, id, user, Some(input.going)).await
+    record(organiser, state, id, user, Some(input.going)).await
 }
 
 /// Clear a User's Answer.
@@ -328,14 +363,15 @@ pub(crate) async fn set(
     ),
     responses(
         (status = 200, description = "The Meeting without the Answer", body = Meeting),
+        (status = 403, description = "Not an Organiser of its club, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Meeting or User", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Meeting is cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn clear(
-    admin: AdminUser,
+    organiser: AuthUser,
     State(state): State<AppState>,
     Path((id, user)): Path<(MeetingId, UserId)>,
 ) -> Result<Json<Meeting>, ApiError> {
-    record(admin, state, id, user, None).await
+    record(organiser, state, id, user, None).await
 }

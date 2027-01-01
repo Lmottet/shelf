@@ -36,6 +36,8 @@ async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
         "references": [],
         "counts": { "going": 0, "not_going": 0, "no_answer": 3 },
         "my_answer": null,
+        "club": { "id": TEST_CLUB, "name": "Test club" },
+        "can_manage": true,
     });
     let mut detail = expected.clone();
     detail["going"] = json!([]);
@@ -43,6 +45,11 @@ async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
     assert_eq!(without_silent_names(made.clone()), detail);
 
     let (status, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
+    // Only its Organisers may write it.
+    let mut expected = expected;
+    let mut detail = detail;
+    expected["can_manage"] = json!(false);
+    detail["can_manage"] = json!(false);
     assert_eq!((status, got), (200, detail));
     let (status, list) = api(&u.app, "GET", "/meetings", Some(&u.bob), None).await;
     assert_eq!((status, list), (200, json!([expected])));
@@ -56,7 +63,9 @@ async fn a_meeting_needs_only_a_start(pool: PgPool) {
         assert_eq!(made[field], Value::Null, "{field}");
     }
     let (_, got) = api(&u.app, "GET", &path(&made), Some(&u.ann), None).await;
-    assert_eq!(got, without_silent_names(made));
+    let mut expected = without_silent_names(made);
+    expected["can_manage"] = json!(false);
+    assert_eq!(got, expected);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

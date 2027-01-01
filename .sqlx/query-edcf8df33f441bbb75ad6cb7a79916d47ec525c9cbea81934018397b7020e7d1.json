@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT club_id AS \"club_id!\", starts_at, ends_at, place, link, description,\n                  cancelled_at, schedule_set_at, changed_at, changed_start, changed_place,\n                  changed_link\n           FROM meetings WHERE id = $1 AND club_id IS NOT NULL FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "club_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "club_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "ends_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "place",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "link",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "link"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "cancelled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "cancelled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "schedule_set_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "schedule_set_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "changed_start",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_start"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "changed_place",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_place"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "changed_link",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "meetings",
+            "name": "changed_link"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "edcf8df33f441bbb75ad6cb7a79916d47ec525c9cbea81934018397b7020e7d1"
+}

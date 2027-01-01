@@ -13,7 +13,6 @@
   "reactionsEnabled": "Reactions",
   "birthdaysEnabled": "Birthdays",
   "songsEnabled": "Random songs",
-  "bookClubEnabled": "Book club",
   "channel": "Channel for timed posts",
   "noChannel": "No channel",
   "savedChannel": "Saved channel",
@@ -104,5 +103,7 @@
     "bodyRequired": "Enter a message.",
     "bodyTooLong": "The message must be 2,000 characters or fewer.",
     "deleteTitle": "Delete {{name}}’s birthday?"
-  }
+  },
+  "bookClub": "Book club whose meetings are posted",
+  "noBookClub": "None"
 }

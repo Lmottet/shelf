@@ -13,12 +13,12 @@
     "places": {
       "home": "Accueil",
       "library": "Ma bibliothèque",
-      "group": "Le groupe",
-      "meetings": "Club de lecture",
+      "circle": "Cercle",
+      "clubs": "Clubs",
       "stats": "Statistiques"
     },
     "admin": {
-      "meetings": "Rencontres",
+      "clubs": "Clubs de lecture",
       "blog": "Blog",
       "catalogue": "Catalogue",
       "members": "Membres",

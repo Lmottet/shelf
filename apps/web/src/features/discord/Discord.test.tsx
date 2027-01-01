@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getDeleteGuildUrl,
   getEndSilenceUrl,
+  getListAllBookClubsUrl,
   getListGuildChannelsUrl,
   getListGuildsUrl,
   getResetNextSongUrl,
@@ -28,7 +29,6 @@ function aGuild(overrides: Partial<Guild> = {}): Guild {
     reactions_enabled: false,
     birthdays_enabled: false,
     songs_enabled: false,
-    book_club_enabled: false,
     post_channel_id: null,
     left_at: null,
     silenced_until: null,
@@ -163,7 +163,6 @@ describe('the settings on a Guild card', () => {
       ['Reactions', false],
       ['Birthdays', false],
       ['Random songs', false],
-      ['Book club', false],
     ] as const) {
       const toggle = guild.getByRole('switch', { name: label });
       expect(toggle).toHaveAttribute('aria-checked', String(was));
@@ -173,13 +172,7 @@ describe('the settings on a Guild card', () => {
       });
     }
 
-    expect(sent).toEqual([
-      { commands_enabled: false },
-      { reactions_enabled: true },
-      { birthdays_enabled: true },
-      { songs_enabled: true },
-      { book_club_enabled: true },
-    ]);
+    expect(sent).toEqual([{ commands_enabled: false }, { reactions_enabled: true }, { birthdays_enabled: true }, { songs_enabled: true }]);
   });
 
   it('picks the channel for timed posts by name, or none', async () => {
@@ -535,5 +528,30 @@ describe('deleting a Guild the bot has left', () => {
 
     expect(await guild.findByRole('alert')).toHaveTextContent('The bot is still in this guild.');
     expect(await guild.findByRole('switch', { name: 'Reactions' })).toBeInTheDocument();
+  });
+});
+
+const allClubsAt = apiUrl(getListAllBookClubsUrl());
+
+describe('the Book club of a Guild', () => {
+  it('is picked by name, or none', async () => {
+    const sent: UpdateGuild[] = [];
+    const shown = aGuild();
+    server.use(
+      admin(),
+      guildsHandler([shown]),
+      channelsHandler(shown),
+      updateHandler(shown, sent),
+      http.get(allClubsAt, () => HttpResponse.json([{ id: 'c1', name: 'Les mardis', people: 3, organisers: ['Ada'] }])),
+    );
+    const { user } = renderApp('/admin/discord', { languages: ['en'] });
+    const guild = await card('Book Club');
+    await guild.findByRole('option', { name: 'Les mardis' });
+
+    await user.selectOptions(guild.getByRole('combobox', { name: 'Book club whose meetings are posted' }), 'c1');
+
+    await waitFor(() => {
+      expect(sent).toEqual([{ book_club_id: 'c1' }]);
+    });
   });
 });

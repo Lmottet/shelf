@@ -11,7 +11,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
+import { useAllClubs } from '@/domain/club/queries';
 import { useChosenGuild, useEndSilence, useRemoveGuild, useResetNextSong, useUpdateGuild } from '@/domain/guild/queries';
 import { useLanguage } from '@/libs/i18n';
 import { formatDateAndTime, formatWeekdayAndTime } from '@/utils/format';
@@ -23,7 +25,6 @@ const SWITCHES = [
   ['reactions_enabled', 'reactionsEnabled'],
   ['birthdays_enabled', 'birthdaysEnabled'],
   ['songs_enabled', 'songsEnabled'],
-  ['book_club_enabled', 'bookClubEnabled'],
 ] as const;
 
 /** One Guild: its settings while the bot is in it, its deletion once the bot has left. */
@@ -31,6 +32,7 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
   const language = useLanguage();
   const { t } = useTranslation(['discord', 'errors']);
   const id = useId();
+  const clubs = useAllClubs();
   // Switches and the channel save at once, and stay usable meanwhile.
   const chosen = useChosenGuild(guild);
   const update = useUpdateGuild(guild.id);
@@ -107,6 +109,23 @@ export function GuildCard({ guild }: Readonly<{ guild: Guild }>) {
                 </Button>
               </div>
             ) : null}
+            <div className='flex flex-col gap-2'>
+              <Label htmlFor={`${id}-club`}>{t('bookClub')}</Label>
+              <NativeSelect
+                id={`${id}-club`}
+                value={chosen.book_club_id ?? ''}
+                onChange={(event) => {
+                  update.mutate({ book_club_id: event.target.value || null });
+                }}
+              >
+                <option value=''>{t('noBookClub')}</option>
+                {(clubs.data ?? []).map((club) => (
+                  <option key={club.id} value={club.id}>
+                    {club.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
             <ChannelPicker
               guild={chosen}
               onPick={(channel) => {

@@ -12,7 +12,7 @@ import type { MeetingSummary } from './meetingSummary';
  */
 export type Meeting = MeetingSummary & {
   going: MeetingAnswer[];
-  /** Users without an Answer, for an Admin only. */
+  /** Users without an Answer, for an Organiser of its club only. */
   no_answer?: MeetingAnswer[];
   not_going: MeetingAnswer[];
 };

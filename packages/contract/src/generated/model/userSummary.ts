@@ -22,5 +22,7 @@ export interface UserSummary {
   display_name?: string | null;
   email: string;
   id: string;
+  /** Whether they may create Book clubs. Every Admin may. */
+  organiser: boolean;
   role: Role;
 }

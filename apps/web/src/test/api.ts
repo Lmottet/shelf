@@ -29,6 +29,7 @@ export function aMe(overrides: Partial<Me> = {}): Me {
     display_name: 'Ada',
     role: 'member',
     language: 'fr',
+    organiser: false,
     ...overrides,
   };
 }

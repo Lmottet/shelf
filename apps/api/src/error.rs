@@ -115,6 +115,12 @@ pub enum ProblemCode {
     MeetingCancelled,
     /// The Meeting has started, which freezes a User's Answer.
     MeetingStarted,
+    /// They are already in the Book club.
+    AlreadyInClub,
+    /// They do not have the Organiser permission.
+    NotAnOrganiser,
+    /// A Book club's only Organiser cannot walk away from it.
+    LastOrganiser,
     /// Only the mobile app's Sessions may do this.
     MobileSessionRequired,
     /// The Library Item already has an open Loan.
@@ -173,6 +179,12 @@ pub enum ApiError {
     MeetingCancelled,
     #[error("the Meeting has started")]
     MeetingStarted,
+    #[error("already in the Book club")]
+    AlreadyInClub,
+    #[error("not an Organiser")]
+    NotAnOrganiser,
+    #[error("the Book club's last Organiser")]
+    LastOrganiser,
     #[error("the Library Item has an open Loan")]
     LoanOpen,
     #[error("the ownership does not allow the Loan")]
@@ -504,6 +516,17 @@ impl IntoResponse for ApiError {
             ApiError::MeetingStarted => {
                 conflict(ProblemCode::MeetingStarted, "This Meeting has started.")
             }
+            ApiError::AlreadyInClub => conflict(
+                ProblemCode::AlreadyInClub,
+                "They are already in this Book club.",
+            ),
+            ApiError::NotAnOrganiser => {
+                conflict(ProblemCode::NotAnOrganiser, "They are not an Organiser.")
+            }
+            ApiError::LastOrganiser => conflict(
+                ProblemCode::LastOrganiser,
+                "You are the last Organiser of this Book club.",
+            ),
             ApiError::LoanOpen => {
                 conflict(ProblemCode::LoanOpen, "This Library Item has an open Loan.")
             }

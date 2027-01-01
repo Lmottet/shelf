@@ -117,7 +117,7 @@ async fn owners(used: &Invocation, caller: UserId, french: bool) -> Result<Strin
     let db = &used.state.db;
     let typed = typed(&used.data, "book").unwrap_or_default();
     // A book none of whose owners can be named is left out, and not counted.
-    let mut said: HashMap<Uuid, String> = (holders::owned(db, typed).await?.into_iter())
+    let mut said: HashMap<Uuid, String> = (holders::owned(db, caller, typed).await?.into_iter())
         .filter_map(|(edition, holdings)| {
             let owners: Vec<String> = (holdings.iter())
                 .filter_map(|holding| owner(used, caller, holding, french))
@@ -288,13 +288,13 @@ async fn asked_for(
             Err(error) => return Err(error),
         }
     }
-    let named = users::named(&state.db, member).await?;
+    let named = users::named(&state.db, viewer, member).await?;
     libraries::of_owner(&state.db, viewer, named.ok_or(ApiError::NotFound)?).await
 }
 
 /// The members a caller may ask about, and when they were read.
 #[derive(Default)]
-pub(super) struct Members(Mutex<Option<(OffsetDateTime, Arc<Named>)>>);
+pub(super) struct Members(Mutex<HashMap<UserId, (OffsetDateTime, Arc<Named>)>>);
 
 /// Each member, and their names in the same order.
 struct Named {
@@ -303,29 +303,33 @@ struct Named {
 }
 
 impl Members {
-    async fn of(&self, state: &AppState) -> Result<Arc<Named>, ApiError> {
+    /// Held per caller, whose Circle they are.
+    async fn of(&self, state: &AppState, caller: UserId) -> Result<Arc<Named>, ApiError> {
         let mut held = self.0.lock().await;
         let now = state.clock.now();
-        if let Some((at, members)) = &*held
+        if let Some((at, members)) = held.get(&caller)
             && now - *at < HELD_FOR
         {
             return Ok(members.clone());
         }
-        let (users, names) = users::names(&state.db)
+        let (users, names) = users::names(&state.db, caller)
             .await?
             .into_iter()
             .map(|user| (UserId::from(user.id), user.display_name))
             .unzip();
         let members = Arc::new(Named { users, names });
-        *held = Some((now, members.clone()));
+        held.insert(caller, (now, members.clone()));
         Ok(members)
     }
 }
 
 /// The members what is typed suggests (`typeahead`).
-async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiError> {
+async fn suggestions(
+    used: &Invocation,
+    caller: UserId,
+) -> Result<Vec<CommandOptionChoice>, ApiError> {
     let state = &used.state;
-    let members = state.discord.members.of(state).await?;
+    let members = state.discord.members.of(state, caller).await?;
     let typed = typed(&used.data, "member").unwrap_or_default().trim();
     let found = typeahead::among(&state.db, &members.names, typed).await?;
     Ok(found
@@ -338,9 +342,9 @@ async fn suggestions(used: &Invocation) -> Result<Vec<CommandOptionChoice>, ApiE
         .collect())
 }
 
-fn members(used: Invocation, _caller: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
+fn members(used: Invocation, caller: UserId) -> BoxFuture<'static, Vec<CommandOptionChoice>> {
     Box::pin(async move {
-        suggestions(&used).await.unwrap_or_else(|error| {
+        suggestions(&used, caller).await.unwrap_or_else(|error| {
             log_failure!(&error, "Discord members not suggested");
             Vec::new()
         })

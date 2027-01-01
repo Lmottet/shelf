@@ -636,7 +636,7 @@ function refusingOwnership(item: OwnLibraryItem, library: ReturnType<typeof fake
 /** Leaving the page asks first. */
 async function expectAsked(router: ReturnType<typeof renderApp>['router']) {
   await settle(async () => {
-    void router.navigate({ to: '/group' });
+    void router.navigate({ to: '/circle' });
     await Promise.resolve();
   });
   expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();

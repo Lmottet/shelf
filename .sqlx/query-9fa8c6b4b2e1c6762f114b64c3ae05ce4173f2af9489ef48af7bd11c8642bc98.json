@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS club_id, c.name AS club_name,\n                  (SELECT u.display_name::text FROM users u WHERE u.id = i.invited_by)\n                      AS invited_by,\n                  ARRAY(SELECT u.display_name::text\n                        FROM book_club_people p JOIN users u ON u.id = p.user_id\n                        WHERE p.club_id = c.id AND u.display_name IS NOT NULL\n                        ORDER BY u.display_name, u.id) AS \"people!\"\n           FROM book_club_invitations i\n           JOIN book_clubs c ON c.id = i.club_id\n           WHERE i.user_id = $1\n           ORDER BY i.invited_at, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "club_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "book_clubs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "club_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "book_clubs",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "invited_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "people!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "9fa8c6b4b2e1c6762f114b64c3ae05ce4173f2af9489ef48af7bd11c8642bc98"
+}

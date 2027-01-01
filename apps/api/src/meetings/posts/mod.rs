@@ -46,6 +46,7 @@ struct Scheduled {
     /// The last change of the start, the place or the link.
     changed_at: Option<OffsetDateTime>,
     cancelled_at: Option<OffsetDateTime>,
+    club_id: Option<Uuid>,
 }
 
 /// A Guild with book club on.
@@ -55,6 +56,7 @@ struct Guild {
     discord_id: i64,
     /// When book club was last turned on.
     enabled_at: OffsetDateTime,
+    club_id: Uuid,
 }
 
 /// A post of one Meeting, in every Guild it concerns.
@@ -79,8 +81,8 @@ struct Claimed {
 }
 
 /// Which Meetings concern a Guild. Today all of them do.
-fn concerns(_guild: &Guild, _meeting: &Scheduled) -> bool {
-    true
+fn concerns(guild: &Guild, meeting: &Scheduled) -> bool {
+    meeting.club_id == Some(guild.club_id)
 }
 
 /// Every post the Meeting plans, sent or not.
@@ -192,8 +194,10 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
     // they are not replayed once it can be posted in.
     let guilds = sqlx::query_as!(
         Guild,
-        r#"SELECT id, discord_id, book_club_enabled_at AS "enabled_at!" FROM guilds
-           WHERE book_club_enabled AND book_club_enabled_at IS NOT NULL"#,
+        r#"SELECT id, discord_id, book_club_enabled_at AS "enabled_at!",
+                  book_club_id AS "club_id!"
+           FROM guilds
+           WHERE book_club_id IS NOT NULL AND book_club_enabled_at IS NOT NULL"#,
     )
     .fetch_all(&state.db)
     .await?;
@@ -202,7 +206,7 @@ async fn read(state: &AppState, now: OffsetDateTime) -> Result<Schedule, ApiErro
     } else {
         sqlx::query_as!(
             Scheduled,
-            "SELECT id, starts_at, created_at, schedule_set_at, changed_at, cancelled_at
+            "SELECT id, starts_at, created_at, schedule_set_at, changed_at, cancelled_at, club_id
              FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
             now,
         )
@@ -304,7 +308,7 @@ async fn claim(
                AND (m.cancelled_at IS NULL OR $2 = 'cancelled')
                AND ($2 <> 'changed' OR m.changed_at = $6)
                AND ($2 <> 'reminder' OR m.schedule_set_at = $7)
-               AND g.book_club_enabled AND g.book_club_enabled_at <= $8
+               AND g.book_club_id = m.club_id AND g.book_club_enabled_at <= $8
              ON CONFLICT DO NOTHING
              RETURNING meeting_id
          )

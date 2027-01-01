@@ -46,7 +46,7 @@ CodeQL's findings are not lost: before opening a pull request, and before report
 Modules are flat shared ones and one per entity or feature in `apps/api/src`; dependencies point one way. Adding a module, or a call from one feature module to another: read `docs/agents/api-modules.md` and the `//!` comment of each module you touch.
 
 - Endpoints follow business resources (a Library Item, an Edition, a Loan), and a page composes what it needs from them: no endpoint exists for one page.
-- Every User may read every Library (ADR 0014) but its Sittings (ADR 0017) and its Reading and progress history (ADR 0018); a write, or a query on someone's own data, names the owner in its WHERE clause (no row: 404).
+- A Library is read by its owner and their Circle only (ADR 0019), its Sittings (ADR 0017) and its Reading and progress history (ADR 0018) by its owner only: a new read of someone else’s data asks `in_circle`. A write, or a query on someone’s own data, names the owner in its WHERE clause (no row: 404).
 - Keep `main` thin; no repository traits or service layer without a real need.
 
 ## Lock order
@@ -56,7 +56,8 @@ Every transaction locks in this order. A step may be skipped, never taken after 
 1. `authors::links::lock`, if it changes an Edition's Authors or an Author's name.
 2. Catalogue targets: Editions, then Series, then Authors.
 3. Posts, then their Reference rows.
-4. Meetings, then their Reference and Answer rows (and the User a new Answer names).
+4. Book clubs' rows, one id order for all, then (when an Organiser permission changes) their Users.
+5. Meetings, then their Reference and Answer rows (and the User a new Answer names).
 
 Loans and Discord content have their own orders: `docs/agents/api-modules.md`, "Lock order". Read it before writing a transaction that touches Loans, an item's ownership or Discord content, or that locks rows.
 

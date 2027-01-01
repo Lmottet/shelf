@@ -22,5 +22,7 @@ export interface Me {
   id: string;
   /** What Shelf writes to them in; French until they choose. */
   language: Language;
+  /** Whether they may create Book clubs. Every Admin may. */
+  organiser: boolean;
   role: Role;
 }

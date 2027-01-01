@@ -186,7 +186,7 @@ async fn a_meeting_takes_ten_references_and_no_more(pool: PgPool) {
     let meeting = referring(&u, &ten).await;
     assert_eq!(meeting["references"].as_array().unwrap().len(), 10);
 
-    let body = json!({ "starts_at": START, "references": listed });
+    let body = json!({ "starts_at": START, "references": listed, "club_id": TEST_CLUB });
     let (status, problem) = api(&u.app, "POST", "/meetings", Some(&u.admin), Some(body)).await;
     assert_eq!((status, &problem["code"]), (422, &json!("validation")));
     let (status, problem) = patch(&u, &meeting, json!({ "references": listed })).await;
@@ -212,7 +212,7 @@ async fn a_manual_edition_is_referenced_and_an_unknown_target_refused(pool: PgPo
         ("series", &kept),
     ] {
         let listed = [reference("edition", &kept), reference(kind, id)];
-        let body = json!({ "starts_at": START, "references": listed });
+        let body = json!({ "starts_at": START, "references": listed, "club_id": TEST_CLUB });
         let (status, problem) = api(&u.app, "POST", "/meetings", Some(&u.admin), Some(body)).await;
         assert_eq!(status, 422, "{kind}: {problem}");
         assert_eq!(problem["code"], "reference_not_found");

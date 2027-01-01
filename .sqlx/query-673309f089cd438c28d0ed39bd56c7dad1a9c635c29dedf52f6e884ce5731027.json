@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (u.organiser OR u.role = 'admin') AS \"allowed!\"\n           FROM book_club_people p JOIN users u ON u.id = p.user_id\n           WHERE p.club_id = $1 AND p.user_id = $2\n           FOR NO KEY UPDATE OF u",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "673309f089cd438c28d0ed39bd56c7dad1a9c635c29dedf52f6e884ce5731027"
+}

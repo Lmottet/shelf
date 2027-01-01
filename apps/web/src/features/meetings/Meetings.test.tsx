@@ -24,6 +24,8 @@ function aMeeting(changes: Partial<Meeting> = {}): Meeting {
     references: [],
     going: [],
     not_going: [],
+    club: { id: 'c1', name: 'Les mardis' },
+    can_manage: false,
     ...changes,
   };
 }
@@ -57,7 +59,7 @@ function fakeMeetings(meetings: Meeting[], refusal?: { code: 'meeting_cancelled'
 
 const card = (section: HTMLElement, text: string) => within(section).getByText(text).closest('li') as HTMLElement;
 
-describe('Book club', () => {
+describe('Book clubs', () => {
   it('lists upcoming Meetings soonest first, then past ones newest first', async () => {
     fakeMeetings([
       aMeeting({ id: 'later', starts_at: inDays(40), place: 'At Tom’s' }),
@@ -185,7 +187,7 @@ describe('A Meeting', () => {
     expect(screen.queryByRole('button', { name: 'Wishlist: Piranesi' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Patternist' })).toHaveAttribute('href', '/series/s1');
     expect(screen.getByText('Bring a snack.')).toBeVisible();
-    expect(within(screen.getByRole('list', { name: 'Going' })).getByRole('listitem')).toHaveTextContent('Nadia (set by an admin)');
+    expect(within(screen.getByRole('list', { name: 'Going' })).getByRole('listitem')).toHaveTextContent('Nadia (set by an organiser)');
     expect(within(screen.getByRole('list', { name: 'Not going' })).getByRole('listitem')).toHaveTextContent('Tom');
     expect(screen.getByText('2 haven’t answered')).toBeVisible();
     expect(screen.queryByText('Zoé')).not.toBeInTheDocument();

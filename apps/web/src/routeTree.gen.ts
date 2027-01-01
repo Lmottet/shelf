@@ -18,28 +18,28 @@ import { Route as AuthenticatedFrameRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDisplayNameRouteImport } from './routes/_authenticated/display-name'
 import { Route as AuthenticatedFrameIndexRouteImport } from './routes/_authenticated/_frame/index'
 import { Route as AuthenticatedFrameAdminRouteImport } from './routes/_authenticated/_frame/admin'
-import { Route as AuthenticatedFrameGroupRouteImport } from './routes/_authenticated/_frame/group'
+import { Route as AuthenticatedFrameCircleRouteImport } from './routes/_authenticated/_frame/circle'
 import { Route as AuthenticatedFrameProfileRouteImport } from './routes/_authenticated/_frame/profile'
 import { Route as AuthenticatedFrameStatsRouteImport } from './routes/_authenticated/_frame/stats'
 import { Route as AuthenticatedFrameAdminIndexRouteImport } from './routes/_authenticated/_frame/admin/index'
+import { Route as AuthenticatedFrameAdminClubsRouteImport } from './routes/_authenticated/_frame/admin/clubs'
 import { Route as AuthenticatedFrameAdminDiscordRouteImport } from './routes/_authenticated/_frame/admin/discord'
 import { Route as AuthenticatedFrameAdminMembersRouteImport } from './routes/_authenticated/_frame/admin/members'
 import { Route as AuthenticatedFrameAuthorsAuthorIdRouteImport } from './routes/_authenticated/_frame/authors/$authorId'
 import { Route as AuthenticatedFrameBooksEditionIdRouteImport } from './routes/_authenticated/_frame/books/$editionId'
+import { Route as AuthenticatedFrameClubsClubIdRouteImport } from './routes/_authenticated/_frame/clubs/$clubId'
 import { Route as AuthenticatedFrameLibrariesLibraryIdRouteImport } from './routes/_authenticated/_frame/libraries/$libraryId'
 import { Route as AuthenticatedFrameLibraryTabsRouteImport } from './routes/_authenticated/_frame/library/_tabs'
 import { Route as AuthenticatedFrameLibraryAddRouteImport } from './routes/_authenticated/_frame/library/add'
 import { Route as AuthenticatedFrameMeetingsIndexRouteImport } from './routes/_authenticated/_frame/meetings/index'
 import { Route as AuthenticatedFrameMeetingsMeetingIdRouteImport } from './routes/_authenticated/_frame/meetings/$meetingId'
+import { Route as AuthenticatedFrameMeetingsNewRouteImport } from './routes/_authenticated/_frame/meetings/new'
 import { Route as AuthenticatedFrameSeriesSeriesIdRouteImport } from './routes/_authenticated/_frame/series/$seriesId'
 import { Route as AuthenticatedFrameAdminBlogIndexRouteImport } from './routes/_authenticated/_frame/admin/blog/index'
 import { Route as AuthenticatedFrameAdminBlogPostIdRouteImport } from './routes/_authenticated/_frame/admin/blog/$postId'
 import { Route as AuthenticatedFrameAdminCatalogueIndexRouteImport } from './routes/_authenticated/_frame/admin/catalogue/index'
 import { Route as AuthenticatedFrameAdminCatalogueTabsRouteImport } from './routes/_authenticated/_frame/admin/catalogue/_tabs'
 import { Route as AuthenticatedFrameAdminDiscordIndexRouteImport } from './routes/_authenticated/_frame/admin/discord/index'
-import { Route as AuthenticatedFrameAdminMeetingsIndexRouteImport } from './routes/_authenticated/_frame/admin/meetings/index'
-import { Route as AuthenticatedFrameAdminMeetingsMeetingIdRouteImport } from './routes/_authenticated/_frame/admin/meetings/$meetingId'
-import { Route as AuthenticatedFrameAdminMeetingsNewRouteImport } from './routes/_authenticated/_frame/admin/meetings/new'
 import { Route as AuthenticatedFrameLibrariesLibraryIdIndexRouteImport } from './routes/_authenticated/_frame/libraries/$libraryId/index'
 import { Route as AuthenticatedFrameLibrariesLibraryIdStatsRouteImport } from './routes/_authenticated/_frame/libraries/$libraryId/stats'
 import { Route as AuthenticatedFrameLibrariesLibraryIdWishlistRouteImport } from './routes/_authenticated/_frame/libraries/$libraryId/wishlist'
@@ -50,6 +50,7 @@ import { Route as AuthenticatedFrameLibraryTabsWishlistRouteImport } from './rou
 import { Route as AuthenticatedFrameLibraryAddIndexRouteImport } from './routes/_authenticated/_frame/library/add/index'
 import { Route as AuthenticatedFrameLibraryAddAudibleRouteImport } from './routes/_authenticated/_frame/library/add/audible'
 import { Route as AuthenticatedFrameLibraryAddManualRouteImport } from './routes/_authenticated/_frame/library/add/manual'
+import { Route as AuthenticatedFrameMeetingsMeetingIdEditRouteImport } from './routes/_authenticated/_frame/meetings/$meetingId_.edit'
 import { Route as AuthenticatedFrameAdminCatalogueTabsAuthorsRouteImport } from './routes/_authenticated/_frame/admin/catalogue/_tabs/authors'
 import { Route as AuthenticatedFrameAdminCatalogueTabsBooksRouteImport } from './routes/_authenticated/_frame/admin/catalogue/_tabs/books'
 import { Route as AuthenticatedFrameAdminCatalogueTabsSeriesRouteImport } from './routes/_authenticated/_frame/admin/catalogue/_tabs/series'
@@ -118,11 +119,12 @@ const AuthenticatedFrameAdminRoute = AuthenticatedFrameAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedFrameRoute,
 } as any)
-const AuthenticatedFrameGroupRoute = AuthenticatedFrameGroupRouteImport.update({
-  id: '/group',
-  path: '/group',
-  getParentRoute: () => AuthenticatedFrameRoute,
-} as any)
+const AuthenticatedFrameCircleRoute =
+  AuthenticatedFrameCircleRouteImport.update({
+    id: '/circle',
+    path: '/circle',
+    getParentRoute: () => AuthenticatedFrameRoute,
+  } as any)
 const AuthenticatedFrameProfileRoute =
   AuthenticatedFrameProfileRouteImport.update({
     id: '/profile',
@@ -138,6 +140,12 @@ const AuthenticatedFrameAdminIndexRoute =
   AuthenticatedFrameAdminIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedFrameAdminRoute,
+  } as any)
+const AuthenticatedFrameAdminClubsRoute =
+  AuthenticatedFrameAdminClubsRouteImport.update({
+    id: '/clubs',
+    path: '/clubs',
     getParentRoute: () => AuthenticatedFrameAdminRoute,
   } as any)
 const AuthenticatedFrameAdminDiscordRoute =
@@ -162,6 +170,12 @@ const AuthenticatedFrameBooksEditionIdRoute =
   AuthenticatedFrameBooksEditionIdRouteImport.update({
     id: '/books/$editionId',
     path: '/books/$editionId',
+    getParentRoute: () => AuthenticatedFrameRoute,
+  } as any)
+const AuthenticatedFrameClubsClubIdRoute =
+  AuthenticatedFrameClubsClubIdRouteImport.update({
+    id: '/clubs/$clubId',
+    path: '/clubs/$clubId',
     getParentRoute: () => AuthenticatedFrameRoute,
   } as any)
 const AuthenticatedFrameLibrariesLibraryIdRoute =
@@ -192,6 +206,12 @@ const AuthenticatedFrameMeetingsMeetingIdRoute =
   AuthenticatedFrameMeetingsMeetingIdRouteImport.update({
     id: '/meetings/$meetingId',
     path: '/meetings/$meetingId',
+    getParentRoute: () => AuthenticatedFrameRoute,
+  } as any)
+const AuthenticatedFrameMeetingsNewRoute =
+  AuthenticatedFrameMeetingsNewRouteImport.update({
+    id: '/meetings/new',
+    path: '/meetings/new',
     getParentRoute: () => AuthenticatedFrameRoute,
   } as any)
 const AuthenticatedFrameSeriesSeriesIdRoute =
@@ -229,24 +249,6 @@ const AuthenticatedFrameAdminDiscordIndexRoute =
     id: '/',
     path: '/',
     getParentRoute: () => AuthenticatedFrameAdminDiscordRoute,
-  } as any)
-const AuthenticatedFrameAdminMeetingsIndexRoute =
-  AuthenticatedFrameAdminMeetingsIndexRouteImport.update({
-    id: '/meetings/',
-    path: '/meetings/',
-    getParentRoute: () => AuthenticatedFrameAdminRoute,
-  } as any)
-const AuthenticatedFrameAdminMeetingsMeetingIdRoute =
-  AuthenticatedFrameAdminMeetingsMeetingIdRouteImport.update({
-    id: '/meetings/$meetingId',
-    path: '/meetings/$meetingId',
-    getParentRoute: () => AuthenticatedFrameAdminRoute,
-  } as any)
-const AuthenticatedFrameAdminMeetingsNewRoute =
-  AuthenticatedFrameAdminMeetingsNewRouteImport.update({
-    id: '/meetings/new',
-    path: '/meetings/new',
-    getParentRoute: () => AuthenticatedFrameAdminRoute,
   } as any)
 const AuthenticatedFrameLibrariesLibraryIdIndexRoute =
   AuthenticatedFrameLibrariesLibraryIdIndexRouteImport.update({
@@ -307,6 +309,12 @@ const AuthenticatedFrameLibraryAddManualRoute =
     id: '/manual',
     path: '/manual',
     getParentRoute: () => AuthenticatedFrameLibraryAddRoute,
+  } as any)
+const AuthenticatedFrameMeetingsMeetingIdEditRoute =
+  AuthenticatedFrameMeetingsMeetingIdEditRouteImport.update({
+    id: '/meetings/$meetingId_/edit',
+    path: '/meetings/$meetingId/edit',
+    getParentRoute: () => AuthenticatedFrameRoute,
   } as any)
 const AuthenticatedFrameAdminCatalogueTabsAuthorsRoute =
   AuthenticatedFrameAdminCatalogueTabsAuthorsRouteImport.update({
@@ -455,24 +463,25 @@ export interface FileRoutesByFullPath {
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
   '/admin': typeof AuthenticatedFrameAdminRouteWithChildren
-  '/group': typeof AuthenticatedFrameGroupRoute
+  '/circle': typeof AuthenticatedFrameCircleRoute
   '/profile': typeof AuthenticatedFrameProfileRoute
   '/stats': typeof AuthenticatedFrameStatsRoute
+  '/admin/clubs': typeof AuthenticatedFrameAdminClubsRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/admin/members': typeof AuthenticatedFrameAdminMembersRoute
   '/authors/$authorId': typeof AuthenticatedFrameAuthorsAuthorIdRoute
   '/books/$editionId': typeof AuthenticatedFrameBooksEditionIdRoute
+  '/clubs/$clubId': typeof AuthenticatedFrameClubsClubIdRoute
   '/libraries/$libraryId': typeof AuthenticatedFrameLibrariesLibraryIdRouteWithChildren
   '/library': typeof AuthenticatedFrameLibraryTabsRouteWithChildren
   '/library/add': typeof AuthenticatedFrameLibraryAddRouteWithChildren
   '/meetings/$meetingId': typeof AuthenticatedFrameMeetingsMeetingIdRoute
+  '/meetings/new': typeof AuthenticatedFrameMeetingsNewRoute
   '/series/$seriesId': typeof AuthenticatedFrameSeriesSeriesIdRoute
   '/admin/': typeof AuthenticatedFrameAdminIndexRoute
   '/meetings/': typeof AuthenticatedFrameMeetingsIndexRoute
   '/admin/blog/$postId': typeof AuthenticatedFrameAdminBlogPostIdRoute
   '/admin/catalogue': typeof AuthenticatedFrameAdminCatalogueTabsRouteWithChildren
-  '/admin/meetings/$meetingId': typeof AuthenticatedFrameAdminMeetingsMeetingIdRoute
-  '/admin/meetings/new': typeof AuthenticatedFrameAdminMeetingsNewRoute
   '/libraries/$libraryId/stats': typeof AuthenticatedFrameLibrariesLibraryIdStatsRoute
   '/libraries/$libraryId/wishlist': typeof AuthenticatedFrameLibrariesLibraryIdWishlistRoute
   '/library/loans': typeof AuthenticatedFrameLibraryTabsLoansRoute
@@ -480,10 +489,10 @@ export interface FileRoutesByFullPath {
   '/library/wishlist': typeof AuthenticatedFrameLibraryTabsWishlistRoute
   '/library/add/audible': typeof AuthenticatedFrameLibraryAddAudibleRoute
   '/library/add/manual': typeof AuthenticatedFrameLibraryAddManualRoute
+  '/meetings/$meetingId/edit': typeof AuthenticatedFrameMeetingsMeetingIdEditRoute
   '/admin/blog/': typeof AuthenticatedFrameAdminBlogIndexRoute
   '/admin/catalogue/': typeof AuthenticatedFrameAdminCatalogueIndexRoute
   '/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
-  '/admin/meetings/': typeof AuthenticatedFrameAdminMeetingsIndexRoute
   '/libraries/$libraryId/': typeof AuthenticatedFrameLibrariesLibraryIdIndexRoute
   '/library/': typeof AuthenticatedFrameLibraryTabsIndexRoute
   '/library/add/': typeof AuthenticatedFrameLibraryAddIndexRoute
@@ -518,20 +527,21 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/specimen': typeof SpecimenRoute
   '/display-name': typeof AuthenticatedDisplayNameRoute
-  '/group': typeof AuthenticatedFrameGroupRoute
+  '/circle': typeof AuthenticatedFrameCircleRoute
   '/profile': typeof AuthenticatedFrameProfileRoute
   '/stats': typeof AuthenticatedFrameStatsRoute
+  '/admin/clubs': typeof AuthenticatedFrameAdminClubsRoute
   '/admin/members': typeof AuthenticatedFrameAdminMembersRoute
   '/authors/$authorId': typeof AuthenticatedFrameAuthorsAuthorIdRoute
   '/books/$editionId': typeof AuthenticatedFrameBooksEditionIdRoute
+  '/clubs/$clubId': typeof AuthenticatedFrameClubsClubIdRoute
   '/meetings/$meetingId': typeof AuthenticatedFrameMeetingsMeetingIdRoute
+  '/meetings/new': typeof AuthenticatedFrameMeetingsNewRoute
   '/series/$seriesId': typeof AuthenticatedFrameSeriesSeriesIdRoute
   '/admin': typeof AuthenticatedFrameAdminIndexRoute
   '/meetings': typeof AuthenticatedFrameMeetingsIndexRoute
   '/admin/blog/$postId': typeof AuthenticatedFrameAdminBlogPostIdRoute
   '/admin/catalogue': typeof AuthenticatedFrameAdminCatalogueIndexRoute
-  '/admin/meetings/$meetingId': typeof AuthenticatedFrameAdminMeetingsMeetingIdRoute
-  '/admin/meetings/new': typeof AuthenticatedFrameAdminMeetingsNewRoute
   '/libraries/$libraryId/stats': typeof AuthenticatedFrameLibrariesLibraryIdStatsRoute
   '/libraries/$libraryId/wishlist': typeof AuthenticatedFrameLibrariesLibraryIdWishlistRoute
   '/library/loans': typeof AuthenticatedFrameLibraryTabsLoansRoute
@@ -539,9 +549,9 @@ export interface FileRoutesByTo {
   '/library/wishlist': typeof AuthenticatedFrameLibraryTabsWishlistRoute
   '/library/add/audible': typeof AuthenticatedFrameLibraryAddAudibleRoute
   '/library/add/manual': typeof AuthenticatedFrameLibraryAddManualRoute
+  '/meetings/$meetingId/edit': typeof AuthenticatedFrameMeetingsMeetingIdEditRoute
   '/admin/blog': typeof AuthenticatedFrameAdminBlogIndexRoute
   '/admin/discord': typeof AuthenticatedFrameAdminDiscordIndexRoute
-  '/admin/meetings': typeof AuthenticatedFrameAdminMeetingsIndexRoute
   '/libraries/$libraryId': typeof AuthenticatedFrameLibrariesLibraryIdIndexRoute
   '/library': typeof AuthenticatedFrameLibraryTabsIndexRoute
   '/library/add': typeof AuthenticatedFrameLibraryAddIndexRoute
@@ -579,25 +589,26 @@ export interface FileRoutesById {
   '/_authenticated/_frame': typeof AuthenticatedFrameRouteWithChildren
   '/_authenticated/display-name': typeof AuthenticatedDisplayNameRoute
   '/_authenticated/_frame/admin': typeof AuthenticatedFrameAdminRouteWithChildren
-  '/_authenticated/_frame/group': typeof AuthenticatedFrameGroupRoute
+  '/_authenticated/_frame/circle': typeof AuthenticatedFrameCircleRoute
   '/_authenticated/_frame/profile': typeof AuthenticatedFrameProfileRoute
   '/_authenticated/_frame/stats': typeof AuthenticatedFrameStatsRoute
   '/_authenticated/_frame/': typeof AuthenticatedFrameIndexRoute
+  '/_authenticated/_frame/admin/clubs': typeof AuthenticatedFrameAdminClubsRoute
   '/_authenticated/_frame/admin/discord': typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   '/_authenticated/_frame/admin/members': typeof AuthenticatedFrameAdminMembersRoute
   '/_authenticated/_frame/authors/$authorId': typeof AuthenticatedFrameAuthorsAuthorIdRoute
   '/_authenticated/_frame/books/$editionId': typeof AuthenticatedFrameBooksEditionIdRoute
+  '/_authenticated/_frame/clubs/$clubId': typeof AuthenticatedFrameClubsClubIdRoute
   '/_authenticated/_frame/libraries/$libraryId': typeof AuthenticatedFrameLibrariesLibraryIdRouteWithChildren
   '/_authenticated/_frame/library/_tabs': typeof AuthenticatedFrameLibraryTabsRouteWithChildren
   '/_authenticated/_frame/library/add': typeof AuthenticatedFrameLibraryAddRouteWithChildren
   '/_authenticated/_frame/meetings/$meetingId': typeof AuthenticatedFrameMeetingsMeetingIdRoute
+  '/_authenticated/_frame/meetings/new': typeof AuthenticatedFrameMeetingsNewRoute
   '/_authenticated/_frame/series/$seriesId': typeof AuthenticatedFrameSeriesSeriesIdRoute
   '/_authenticated/_frame/admin/': typeof AuthenticatedFrameAdminIndexRoute
   '/_authenticated/_frame/meetings/': typeof AuthenticatedFrameMeetingsIndexRoute
   '/_authenticated/_frame/admin/blog/$postId': typeof AuthenticatedFrameAdminBlogPostIdRoute
   '/_authenticated/_frame/admin/catalogue/_tabs': typeof AuthenticatedFrameAdminCatalogueTabsRouteWithChildren
-  '/_authenticated/_frame/admin/meetings/$meetingId': typeof AuthenticatedFrameAdminMeetingsMeetingIdRoute
-  '/_authenticated/_frame/admin/meetings/new': typeof AuthenticatedFrameAdminMeetingsNewRoute
   '/_authenticated/_frame/libraries/$libraryId/stats': typeof AuthenticatedFrameLibrariesLibraryIdStatsRoute
   '/_authenticated/_frame/libraries/$libraryId/wishlist': typeof AuthenticatedFrameLibrariesLibraryIdWishlistRoute
   '/_authenticated/_frame/library/_tabs/loans': typeof AuthenticatedFrameLibraryTabsLoansRoute
@@ -605,10 +616,10 @@ export interface FileRoutesById {
   '/_authenticated/_frame/library/_tabs/wishlist': typeof AuthenticatedFrameLibraryTabsWishlistRoute
   '/_authenticated/_frame/library/add/audible': typeof AuthenticatedFrameLibraryAddAudibleRoute
   '/_authenticated/_frame/library/add/manual': typeof AuthenticatedFrameLibraryAddManualRoute
+  '/_authenticated/_frame/meetings/$meetingId_/edit': typeof AuthenticatedFrameMeetingsMeetingIdEditRoute
   '/_authenticated/_frame/admin/blog/': typeof AuthenticatedFrameAdminBlogIndexRoute
   '/_authenticated/_frame/admin/catalogue/': typeof AuthenticatedFrameAdminCatalogueIndexRoute
   '/_authenticated/_frame/admin/discord/': typeof AuthenticatedFrameAdminDiscordIndexRoute
-  '/_authenticated/_frame/admin/meetings/': typeof AuthenticatedFrameAdminMeetingsIndexRoute
   '/_authenticated/_frame/libraries/$libraryId/': typeof AuthenticatedFrameLibrariesLibraryIdIndexRoute
   '/_authenticated/_frame/library/_tabs/': typeof AuthenticatedFrameLibraryTabsIndexRoute
   '/_authenticated/_frame/library/add/': typeof AuthenticatedFrameLibraryAddIndexRoute
@@ -646,24 +657,25 @@ export interface FileRouteTypes {
     | '/specimen'
     | '/display-name'
     | '/admin'
-    | '/group'
+    | '/circle'
     | '/profile'
     | '/stats'
+    | '/admin/clubs'
     | '/admin/discord'
     | '/admin/members'
     | '/authors/$authorId'
     | '/books/$editionId'
+    | '/clubs/$clubId'
     | '/libraries/$libraryId'
     | '/library'
     | '/library/add'
     | '/meetings/$meetingId'
+    | '/meetings/new'
     | '/series/$seriesId'
     | '/admin/'
     | '/meetings/'
     | '/admin/blog/$postId'
     | '/admin/catalogue'
-    | '/admin/meetings/$meetingId'
-    | '/admin/meetings/new'
     | '/libraries/$libraryId/stats'
     | '/libraries/$libraryId/wishlist'
     | '/library/loans'
@@ -671,10 +683,10 @@ export interface FileRouteTypes {
     | '/library/wishlist'
     | '/library/add/audible'
     | '/library/add/manual'
+    | '/meetings/$meetingId/edit'
     | '/admin/blog/'
     | '/admin/catalogue/'
     | '/admin/discord/'
-    | '/admin/meetings/'
     | '/libraries/$libraryId/'
     | '/library/'
     | '/library/add/'
@@ -709,20 +721,21 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/specimen'
     | '/display-name'
-    | '/group'
+    | '/circle'
     | '/profile'
     | '/stats'
+    | '/admin/clubs'
     | '/admin/members'
     | '/authors/$authorId'
     | '/books/$editionId'
+    | '/clubs/$clubId'
     | '/meetings/$meetingId'
+    | '/meetings/new'
     | '/series/$seriesId'
     | '/admin'
     | '/meetings'
     | '/admin/blog/$postId'
     | '/admin/catalogue'
-    | '/admin/meetings/$meetingId'
-    | '/admin/meetings/new'
     | '/libraries/$libraryId/stats'
     | '/libraries/$libraryId/wishlist'
     | '/library/loans'
@@ -730,9 +743,9 @@ export interface FileRouteTypes {
     | '/library/wishlist'
     | '/library/add/audible'
     | '/library/add/manual'
+    | '/meetings/$meetingId/edit'
     | '/admin/blog'
     | '/admin/discord'
-    | '/admin/meetings'
     | '/libraries/$libraryId'
     | '/library'
     | '/library/add'
@@ -769,25 +782,26 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame'
     | '/_authenticated/display-name'
     | '/_authenticated/_frame/admin'
-    | '/_authenticated/_frame/group'
+    | '/_authenticated/_frame/circle'
     | '/_authenticated/_frame/profile'
     | '/_authenticated/_frame/stats'
     | '/_authenticated/_frame/'
+    | '/_authenticated/_frame/admin/clubs'
     | '/_authenticated/_frame/admin/discord'
     | '/_authenticated/_frame/admin/members'
     | '/_authenticated/_frame/authors/$authorId'
     | '/_authenticated/_frame/books/$editionId'
+    | '/_authenticated/_frame/clubs/$clubId'
     | '/_authenticated/_frame/libraries/$libraryId'
     | '/_authenticated/_frame/library/_tabs'
     | '/_authenticated/_frame/library/add'
     | '/_authenticated/_frame/meetings/$meetingId'
+    | '/_authenticated/_frame/meetings/new'
     | '/_authenticated/_frame/series/$seriesId'
     | '/_authenticated/_frame/admin/'
     | '/_authenticated/_frame/meetings/'
     | '/_authenticated/_frame/admin/blog/$postId'
     | '/_authenticated/_frame/admin/catalogue/_tabs'
-    | '/_authenticated/_frame/admin/meetings/$meetingId'
-    | '/_authenticated/_frame/admin/meetings/new'
     | '/_authenticated/_frame/libraries/$libraryId/stats'
     | '/_authenticated/_frame/libraries/$libraryId/wishlist'
     | '/_authenticated/_frame/library/_tabs/loans'
@@ -795,10 +809,10 @@ export interface FileRouteTypes {
     | '/_authenticated/_frame/library/_tabs/wishlist'
     | '/_authenticated/_frame/library/add/audible'
     | '/_authenticated/_frame/library/add/manual'
+    | '/_authenticated/_frame/meetings/$meetingId_/edit'
     | '/_authenticated/_frame/admin/blog/'
     | '/_authenticated/_frame/admin/catalogue/'
     | '/_authenticated/_frame/admin/discord/'
-    | '/_authenticated/_frame/admin/meetings/'
     | '/_authenticated/_frame/libraries/$libraryId/'
     | '/_authenticated/_frame/library/_tabs/'
     | '/_authenticated/_frame/library/add/'
@@ -900,11 +914,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFrameAdminRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
-    '/_authenticated/_frame/group': {
-      id: '/_authenticated/_frame/group'
-      path: '/group'
-      fullPath: '/group'
-      preLoaderRoute: typeof AuthenticatedFrameGroupRouteImport
+    '/_authenticated/_frame/circle': {
+      id: '/_authenticated/_frame/circle'
+      path: '/circle'
+      fullPath: '/circle'
+      preLoaderRoute: typeof AuthenticatedFrameCircleRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
     '/_authenticated/_frame/profile': {
@@ -926,6 +940,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedFrameAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedFrameAdminRoute
+    }
+    '/_authenticated/_frame/admin/clubs': {
+      id: '/_authenticated/_frame/admin/clubs'
+      path: '/clubs'
+      fullPath: '/admin/clubs'
+      preLoaderRoute: typeof AuthenticatedFrameAdminClubsRouteImport
       parentRoute: typeof AuthenticatedFrameAdminRoute
     }
     '/_authenticated/_frame/admin/discord': {
@@ -954,6 +975,13 @@ declare module '@tanstack/react-router' {
       path: '/books/$editionId'
       fullPath: '/books/$editionId'
       preLoaderRoute: typeof AuthenticatedFrameBooksEditionIdRouteImport
+      parentRoute: typeof AuthenticatedFrameRoute
+    }
+    '/_authenticated/_frame/clubs/$clubId': {
+      id: '/_authenticated/_frame/clubs/$clubId'
+      path: '/clubs/$clubId'
+      fullPath: '/clubs/$clubId'
+      preLoaderRoute: typeof AuthenticatedFrameClubsClubIdRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
     '/_authenticated/_frame/libraries/$libraryId': {
@@ -989,6 +1017,13 @@ declare module '@tanstack/react-router' {
       path: '/meetings/$meetingId'
       fullPath: '/meetings/$meetingId'
       preLoaderRoute: typeof AuthenticatedFrameMeetingsMeetingIdRouteImport
+      parentRoute: typeof AuthenticatedFrameRoute
+    }
+    '/_authenticated/_frame/meetings/new': {
+      id: '/_authenticated/_frame/meetings/new'
+      path: '/meetings/new'
+      fullPath: '/meetings/new'
+      preLoaderRoute: typeof AuthenticatedFrameMeetingsNewRouteImport
       parentRoute: typeof AuthenticatedFrameRoute
     }
     '/_authenticated/_frame/series/$seriesId': {
@@ -1032,27 +1067,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/discord/'
       preLoaderRoute: typeof AuthenticatedFrameAdminDiscordIndexRouteImport
       parentRoute: typeof AuthenticatedFrameAdminDiscordRoute
-    }
-    '/_authenticated/_frame/admin/meetings/': {
-      id: '/_authenticated/_frame/admin/meetings/'
-      path: '/meetings'
-      fullPath: '/admin/meetings/'
-      preLoaderRoute: typeof AuthenticatedFrameAdminMeetingsIndexRouteImport
-      parentRoute: typeof AuthenticatedFrameAdminRoute
-    }
-    '/_authenticated/_frame/admin/meetings/$meetingId': {
-      id: '/_authenticated/_frame/admin/meetings/$meetingId'
-      path: '/meetings/$meetingId'
-      fullPath: '/admin/meetings/$meetingId'
-      preLoaderRoute: typeof AuthenticatedFrameAdminMeetingsMeetingIdRouteImport
-      parentRoute: typeof AuthenticatedFrameAdminRoute
-    }
-    '/_authenticated/_frame/admin/meetings/new': {
-      id: '/_authenticated/_frame/admin/meetings/new'
-      path: '/meetings/new'
-      fullPath: '/admin/meetings/new'
-      preLoaderRoute: typeof AuthenticatedFrameAdminMeetingsNewRouteImport
-      parentRoute: typeof AuthenticatedFrameAdminRoute
     }
     '/_authenticated/_frame/libraries/$libraryId/': {
       id: '/_authenticated/_frame/libraries/$libraryId/'
@@ -1123,6 +1137,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/library/add/manual'
       preLoaderRoute: typeof AuthenticatedFrameLibraryAddManualRouteImport
       parentRoute: typeof AuthenticatedFrameLibraryAddRoute
+    }
+    '/_authenticated/_frame/meetings/$meetingId_/edit': {
+      id: '/_authenticated/_frame/meetings/$meetingId_/edit'
+      path: '/meetings/$meetingId/edit'
+      fullPath: '/meetings/$meetingId/edit'
+      preLoaderRoute: typeof AuthenticatedFrameMeetingsMeetingIdEditRouteImport
+      parentRoute: typeof AuthenticatedFrameRoute
     }
     '/_authenticated/_frame/admin/catalogue/_tabs/authors': {
       id: '/_authenticated/_frame/admin/catalogue/_tabs/authors'
@@ -1376,16 +1397,14 @@ const AuthenticatedFrameAdminCatalogueTabsRouteWithChildren =
   )
 
 interface AuthenticatedFrameAdminRouteChildren {
+  AuthenticatedFrameAdminClubsRoute: typeof AuthenticatedFrameAdminClubsRoute
   AuthenticatedFrameAdminDiscordRoute: typeof AuthenticatedFrameAdminDiscordRouteWithChildren
   AuthenticatedFrameAdminMembersRoute: typeof AuthenticatedFrameAdminMembersRoute
   AuthenticatedFrameAdminIndexRoute: typeof AuthenticatedFrameAdminIndexRoute
   AuthenticatedFrameAdminBlogPostIdRoute: typeof AuthenticatedFrameAdminBlogPostIdRoute
   AuthenticatedFrameAdminCatalogueTabsRoute: typeof AuthenticatedFrameAdminCatalogueTabsRouteWithChildren
-  AuthenticatedFrameAdminMeetingsMeetingIdRoute: typeof AuthenticatedFrameAdminMeetingsMeetingIdRoute
-  AuthenticatedFrameAdminMeetingsNewRoute: typeof AuthenticatedFrameAdminMeetingsNewRoute
   AuthenticatedFrameAdminBlogIndexRoute: typeof AuthenticatedFrameAdminBlogIndexRoute
   AuthenticatedFrameAdminCatalogueIndexRoute: typeof AuthenticatedFrameAdminCatalogueIndexRoute
-  AuthenticatedFrameAdminMeetingsIndexRoute: typeof AuthenticatedFrameAdminMeetingsIndexRoute
   AuthenticatedFrameAdminCatalogueAuthorsAuthorIdRoute: typeof AuthenticatedFrameAdminCatalogueAuthorsAuthorIdRoute
   AuthenticatedFrameAdminCatalogueBooksEditionIdRoute: typeof AuthenticatedFrameAdminCatalogueBooksEditionIdRoute
   AuthenticatedFrameAdminCatalogueSeriesSeriesIdRoute: typeof AuthenticatedFrameAdminCatalogueSeriesSeriesIdRoute
@@ -1393,6 +1412,7 @@ interface AuthenticatedFrameAdminRouteChildren {
 
 const AuthenticatedFrameAdminRouteChildren: AuthenticatedFrameAdminRouteChildren =
   {
+    AuthenticatedFrameAdminClubsRoute: AuthenticatedFrameAdminClubsRoute,
     AuthenticatedFrameAdminDiscordRoute:
       AuthenticatedFrameAdminDiscordRouteWithChildren,
     AuthenticatedFrameAdminMembersRoute: AuthenticatedFrameAdminMembersRoute,
@@ -1401,16 +1421,10 @@ const AuthenticatedFrameAdminRouteChildren: AuthenticatedFrameAdminRouteChildren
       AuthenticatedFrameAdminBlogPostIdRoute,
     AuthenticatedFrameAdminCatalogueTabsRoute:
       AuthenticatedFrameAdminCatalogueTabsRouteWithChildren,
-    AuthenticatedFrameAdminMeetingsMeetingIdRoute:
-      AuthenticatedFrameAdminMeetingsMeetingIdRoute,
-    AuthenticatedFrameAdminMeetingsNewRoute:
-      AuthenticatedFrameAdminMeetingsNewRoute,
     AuthenticatedFrameAdminBlogIndexRoute:
       AuthenticatedFrameAdminBlogIndexRoute,
     AuthenticatedFrameAdminCatalogueIndexRoute:
       AuthenticatedFrameAdminCatalogueIndexRoute,
-    AuthenticatedFrameAdminMeetingsIndexRoute:
-      AuthenticatedFrameAdminMeetingsIndexRoute,
     AuthenticatedFrameAdminCatalogueAuthorsAuthorIdRoute:
       AuthenticatedFrameAdminCatalogueAuthorsAuthorIdRoute,
     AuthenticatedFrameAdminCatalogueBooksEditionIdRoute:
@@ -1492,29 +1506,33 @@ const AuthenticatedFrameLibraryAddRouteWithChildren =
 
 interface AuthenticatedFrameRouteChildren {
   AuthenticatedFrameAdminRoute: typeof AuthenticatedFrameAdminRouteWithChildren
-  AuthenticatedFrameGroupRoute: typeof AuthenticatedFrameGroupRoute
+  AuthenticatedFrameCircleRoute: typeof AuthenticatedFrameCircleRoute
   AuthenticatedFrameProfileRoute: typeof AuthenticatedFrameProfileRoute
   AuthenticatedFrameStatsRoute: typeof AuthenticatedFrameStatsRoute
   AuthenticatedFrameIndexRoute: typeof AuthenticatedFrameIndexRoute
   AuthenticatedFrameAuthorsAuthorIdRoute: typeof AuthenticatedFrameAuthorsAuthorIdRoute
   AuthenticatedFrameBooksEditionIdRoute: typeof AuthenticatedFrameBooksEditionIdRoute
+  AuthenticatedFrameClubsClubIdRoute: typeof AuthenticatedFrameClubsClubIdRoute
   AuthenticatedFrameLibrariesLibraryIdRoute: typeof AuthenticatedFrameLibrariesLibraryIdRouteWithChildren
   AuthenticatedFrameLibraryTabsRoute: typeof AuthenticatedFrameLibraryTabsRouteWithChildren
   AuthenticatedFrameLibraryAddRoute: typeof AuthenticatedFrameLibraryAddRouteWithChildren
   AuthenticatedFrameMeetingsMeetingIdRoute: typeof AuthenticatedFrameMeetingsMeetingIdRoute
+  AuthenticatedFrameMeetingsNewRoute: typeof AuthenticatedFrameMeetingsNewRoute
   AuthenticatedFrameSeriesSeriesIdRoute: typeof AuthenticatedFrameSeriesSeriesIdRoute
   AuthenticatedFrameMeetingsIndexRoute: typeof AuthenticatedFrameMeetingsIndexRoute
+  AuthenticatedFrameMeetingsMeetingIdEditRoute: typeof AuthenticatedFrameMeetingsMeetingIdEditRoute
 }
 
 const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
   AuthenticatedFrameAdminRoute: AuthenticatedFrameAdminRouteWithChildren,
-  AuthenticatedFrameGroupRoute: AuthenticatedFrameGroupRoute,
+  AuthenticatedFrameCircleRoute: AuthenticatedFrameCircleRoute,
   AuthenticatedFrameProfileRoute: AuthenticatedFrameProfileRoute,
   AuthenticatedFrameStatsRoute: AuthenticatedFrameStatsRoute,
   AuthenticatedFrameIndexRoute: AuthenticatedFrameIndexRoute,
   AuthenticatedFrameAuthorsAuthorIdRoute:
     AuthenticatedFrameAuthorsAuthorIdRoute,
   AuthenticatedFrameBooksEditionIdRoute: AuthenticatedFrameBooksEditionIdRoute,
+  AuthenticatedFrameClubsClubIdRoute: AuthenticatedFrameClubsClubIdRoute,
   AuthenticatedFrameLibrariesLibraryIdRoute:
     AuthenticatedFrameLibrariesLibraryIdRouteWithChildren,
   AuthenticatedFrameLibraryTabsRoute:
@@ -1523,8 +1541,11 @@ const AuthenticatedFrameRouteChildren: AuthenticatedFrameRouteChildren = {
     AuthenticatedFrameLibraryAddRouteWithChildren,
   AuthenticatedFrameMeetingsMeetingIdRoute:
     AuthenticatedFrameMeetingsMeetingIdRoute,
+  AuthenticatedFrameMeetingsNewRoute: AuthenticatedFrameMeetingsNewRoute,
   AuthenticatedFrameSeriesSeriesIdRoute: AuthenticatedFrameSeriesSeriesIdRoute,
   AuthenticatedFrameMeetingsIndexRoute: AuthenticatedFrameMeetingsIndexRoute,
+  AuthenticatedFrameMeetingsMeetingIdEditRoute:
+    AuthenticatedFrameMeetingsMeetingIdEditRoute,
 }
 
 const AuthenticatedFrameRouteWithChildren =

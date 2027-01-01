@@ -57,7 +57,7 @@ async fn removed(u: &Users, discord_id: &str) {
 /// A Guild with book club on, posting in `channel`.
 async fn reading_guild(u: &Users, discord_id: &str, channel: &str) -> Value {
     let guild = joined(u, discord_id).await;
-    let on = json!({ "book_club_enabled": true, "post_channel_id": channel });
+    let on = json!({ "book_club_id": crate::support::TEST_CLUB, "post_channel_id": channel });
     set_guild(u, &guild, on).await;
     guild
 }
@@ -236,7 +236,12 @@ async fn turning_the_switch_on_replays_nothing(pool: PgPool) {
     announced(&u).await;
 
     u.app.clock.advance(time::Duration::minutes(1));
-    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(
+        &u,
+        &guild,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
     run(&u).await;
 
     assert_eq!(contents(&u, BOOK_CHANNEL).await, [] as [String; 0]);
@@ -248,7 +253,12 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
     let logs = crate::logs::capture();
     let u = club(pool).await;
     let no_channel = joined(&u, BOOK_GUILD).await;
-    set_guild(&u, &no_channel, json!({ "book_club_enabled": true })).await;
+    set_guild(
+        &u,
+        &no_channel,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
     let left = reading_guild(&u, CHESS_GUILD, CHESS_CHANNEL).await;
     // Held in memory when the removal comes.
     let held = guild_settings(&u.app.state, Id::new(CHESS_GUILD.parse().unwrap())).await;
@@ -288,7 +298,12 @@ async fn a_guild_that_cannot_be_posted_in_is_skipped_for_good(pool: PgPool) {
 async fn a_channel_chosen_through_another_process_is_used_at_once(pool: PgPool) {
     let u = club(pool.clone()).await;
     let guild = joined(&u, BOOK_GUILD).await;
-    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(
+        &u,
+        &guild,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
     let other = TestApp::with_env(pool, &[BOT]).await;
     other.clock.set(NOW);
     answering(&other.mock, BOOK_CHANNEL, taken()).await;
@@ -570,7 +585,12 @@ async fn a_change_made_before_the_switch_was_on_is_not_posted(pool: PgPool) {
     edit(&u, &meeting, json!({ "place": "Au café" })).await;
 
     u.app.clock.set(datetime!(2030-03-02 10:02 UTC));
-    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(
+        &u,
+        &guild,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
 
     assert_eq!(
         posted_at(&u, datetime!(2030-03-02 11:00 UTC)).await,
@@ -731,7 +751,12 @@ async fn a_reminder_planned_before_the_switch_was_on_is_not_posted(pool: PgPool)
     answering(&u.app.mock, BOOK_CHANNEL, taken()).await;
     announced(&u).await;
     u.app.clock.set(REMINDER + Duration::minutes(1));
-    set_guild(&u, &guild, json!({ "book_club_enabled": true })).await;
+    set_guild(
+        &u,
+        &guild,
+        json!({ "book_club_id": crate::support::TEST_CLUB }),
+    )
+    .await;
 
     assert_eq!(posted_at(&u, REMINDER + Duration::hours(1)).await, NOTHING);
 }

@@ -16,7 +16,8 @@ The dependencies between the modules of `apps/api/src`, and the rules that cross
 
 ## Libraries and Editions
 
-- Every User may read every Library (ADR 0014) but its Sittings (ADR 0017) and its Reading and progress history (ADR 0018); a write, or a query on someone's own data, names the owner in its WHERE clause (no row: 404).
+- A Library is read by its owner and their Circle (ADR 0019), but its Sittings (ADR 0017) and its Reading and progress history (ADR 0018). `libraries::read` is the gate: a route under `/libraries/{id}` asks `libraries::read_one` before anything else, and a read across Users puts `in_circle(viewer, owner)` in its WHERE clause. A write, or a query on someone's own data, names the owner there (no row: 404).
+- `clubs` owns Book clubs, their people and Club invitations. `meetings` asks it how a User stands to a club (`clubs::standing`); it calls nothing of `meetings`' but the rows a departure or a deletion takes with it.
 - Every User sees every Edition and searches them all (`GET /editions`, by the rule `/owns` uses). `editions::manual` only types one in (`source = 'manual'`), after which it is corrected like any other.
 - `editions::edition_query!` is the only column list of an Edition, and `editions::by_ids` the only place an `Edition` is built: other reads and writes find the id and load through it, and `editions::listed` is what sorts and caps a list of them.
 - `authors::links` owns an Edition's ordered Authors (matching, link writes) and never imports `editions`, which builds on it; `series::memberships` does the same for Series memberships.

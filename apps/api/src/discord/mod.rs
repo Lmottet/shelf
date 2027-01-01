@@ -32,5 +32,5 @@ pub use commands::{
 pub use events::{EventError, Intake, handle_event};
 pub use gateway::{Bot, start};
 pub use handle::Discord;
-pub(crate) use settings::reload_settings;
 pub use settings::{GuildSettings, guild_settings};
+pub(crate) use settings::{reload_settings, saved as guild_settings_saved};

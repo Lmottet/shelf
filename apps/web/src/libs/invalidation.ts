@@ -11,6 +11,7 @@ export type Subject =
   | 'author'
   | 'birthday'
   | 'blog-post'
+  | 'club'
   | 'command-reply'
   | 'discord-link'
   | 'edition'

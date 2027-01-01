@@ -10,14 +10,14 @@ export const memberPlaces = [
   // Exact: every address starts with `/`.
   { label: 'frame.places.home', icon: House, link: linkOptions({ to: '/', activeOptions: { exact: true, includeSearch: false } }) },
   { label: 'frame.places.library', icon: Library, link: linkOptions({ to: '/library' }) },
-  { label: 'frame.places.group', icon: Users, link: linkOptions({ to: '/group' }) },
-  { label: 'frame.places.meetings', icon: BookOpen, link: linkOptions({ to: '/meetings' }) },
+  { label: 'frame.places.circle', icon: Users, link: linkOptions({ to: '/circle' }) },
+  { label: 'frame.places.clubs', icon: BookOpen, link: linkOptions({ to: '/meetings' }) },
   { label: 'frame.places.stats', icon: ChartColumn, link: linkOptions({ to: '/stats' }) },
 ] as const;
 
 /** Admin mode's places, and the way out of it. */
 export const adminPlaces = [
-  { label: 'frame.admin.meetings', icon: BookOpen, link: linkOptions({ to: '/admin/meetings' }) },
+  { label: 'frame.admin.clubs', icon: BookOpen, link: linkOptions({ to: '/admin/clubs' }) },
   { label: 'frame.admin.blog', icon: Newspaper, link: linkOptions({ to: '/admin/blog' }) },
   // Not `/admin/catalogue/books`, so that it stays marked on the other tabs.
   { label: 'frame.admin.catalogue', icon: LibraryBig, link: linkOptions({ to: '/admin/catalogue' }) },
@@ -36,12 +36,14 @@ export function PlacesNav({ places }: Readonly<{ places: readonly ((typeof membe
   const { from } = useBeside();
   // Opened by itself, a book, a Series or an Author is part of the Library.
   const pathname = useRouterState({ select: ({ location }) => location.pathname });
-  // A member's copy of a book is part of the group.
+  // A member's copy of a book is part of your Circle.
   const isTheirs = useRouterState({ select: ({ location }) => 'with' in location.search });
-  const own = isTheirs ? '/group' : '/library';
+  const own = isTheirs ? '/circle' : '/library';
   const at = from ?? (/^\/(books|series|authors)\/[^/]+$/.test(pathname) ? own : pathname);
-  // A member’s Library is part of the group.
-  const place = at.startsWith('/libraries/') ? '/group' : at;
+  // A member’s Library is part of your Circle, and a club’s page of the book clubs.
+  let place = at;
+  if (at.startsWith('/libraries/')) place = '/circle';
+  else if (at.startsWith('/clubs/')) place = '/meetings';
   return (
     <nav aria-label={t('frame.navigation')} className='fixed inset-x-0 bottom-0 z-10 flex border-t bg-background lg:static lg:gap-1 lg:border-t-0'>
       {places.map(({ label, icon: Icon, link }) => (

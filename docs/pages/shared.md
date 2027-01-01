@@ -6,8 +6,8 @@ layout or styling; what one screen does is in its code and tests. Principle numb
 
 ## Choosing a member
 
-Wherever you say who lent you a book or who you lend to, you pick a member by default; an option for
-someone outside the group lets you type a name instead.
+Wherever you say who lent you a book or who you lend to, you pick someone in your Circle by default;
+an option for anyone else lets you type a name instead.
 
 A book you borrow always has its Loan: who lent it is asked before the book goes into your Library, or
 before one you own is said to be borrowed, and closing the question borrows nothing. It is not asked
@@ -18,7 +18,7 @@ or whose Loan was refused) keeps offering "Who lent it?".
 
 A list of books that is not your own Library marks each book you have: "you have it" (owned or
 borrowed) or "on your Wishlist", and finished, being read or abandoned. A wished book reads "You · Wishlist · " followed by where you are with it.
-Other books show nothing. The group shows the marks only, with no Start or Finish.
+Other books show nothing. The Circle page shows the marks only, with no Start or Finish.
 
 ## Authors and Series typed by hand
 
@@ -48,7 +48,7 @@ On desktop, from about 1024 px wide, opening a book or a Meeting from a list kee
   open. "Back to the list" returns to where you were in the list.
 - It is not part of the address: a reload or a direct link shows the page alone.
 - On Loans and Quotes it shows the same entries in a compact form, and choosing one opens its book.
-- On The group, choosing a book opens it beside the list. Choosing a person goes to their Library
+- On the Circle page, choosing a book opens it beside the list. Choosing a person goes to their Library
   as a full page. An owner in a search result opens the book with their copy.
 - Narrower than that, the detail is a full page with "Back".
 

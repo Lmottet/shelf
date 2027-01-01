@@ -82,9 +82,9 @@ describe('a Session left idle for a while', () => {
     const { router } = await idleOnHome();
 
     server.use(meHandler(aProblem(503, 'unavailable')));
-    await act(() => router.navigate({ to: '/group' }));
+    await act(() => router.navigate({ to: '/circle' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'The group' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Circle' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Can’t reach Hexbound' })).not.toBeInTheDocument();
   });
 

@@ -48,6 +48,8 @@ id! {
     pub UserId,
     /// An Author.
     pub(crate) AuthorId,
+    /// A Book club.
+    pub(crate) BookClubId,
     /// An image of a Blog Post.
     pub(crate) BlogImageId,
     /// A Blog Post.

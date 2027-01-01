@@ -1,4 +1,4 @@
-//! The Admin's writes. An edit or a cancellation locks the Meeting's row, so
+//! The writes of a club's Organisers. An edit or a cancellation locks the Meeting's row, so
 //! what it compares with is what it replaces. The notification columns are
 //! kept here: `schedule_set_at`, and `changed_at` with what it touched.
 
@@ -6,17 +6,18 @@ use axum::{extract::State, http::StatusCode};
 use time::OffsetDateTime;
 
 use super::{
-    Changed, Meeting, answers,
+    Changed, For, Meeting, answers,
     input::{Details, MeetingChanges, NewMeeting},
     lock_open, meeting_query,
     references::References,
+    require,
     schedule::QUIET,
 };
 use crate::{
-    auth::AdminUser,
+    auth::AuthUser,
     error::{ApiError, Problem},
     extract::{Json, Patch, Path},
-    ids::MeetingId,
+    ids::{BookClubId, MeetingId},
     state::AppState,
 };
 
@@ -51,23 +52,27 @@ impl Changed {
     request_body = NewMeeting,
     responses(
         (status = 201, description = "The new Meeting", body = Meeting),
+        (status = 403, description = "Not an Organiser of the club, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such Book club of yours", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "An end not after the start, a text blank or too long, a link that is not http(s), more than 10 References, or one that is not in the shared catalogue (`reference_not_found`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn create(
-    admin: AdminUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Json(mut input): Json<NewMeeting>,
 ) -> Result<(StatusCode, Json<Meeting>), ApiError> {
     let references = References::checked(input.references.take().unwrap_or_default())?;
+    let club = BookClubId::from(input.club_id);
     let details = input.checked()?;
     let mut tx = state.db.begin().await?;
     references.hold_targets(&mut tx).await?;
+    require(&mut tx, club, user.id, For::Organisers).await?;
     let row = meeting_query!(
         "INSERT INTO meetings
              (id, starts_at, ends_at, place, link, description, created_by, created_at,
-              schedule_set_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8)
+              schedule_set_at, updated_at, club_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8, $9)
          RETURNING",
         "",
         MeetingId::new().get(),
@@ -76,13 +81,14 @@ pub(crate) async fn create(
         details.place,
         details.link,
         details.description,
-        admin.0.id.get(),
+        user.id.get(),
         state.clock.now(),
+        club.get(),
     )
     .fetch_one(&mut *tx)
     .await?;
     references.replace(&mut tx, row.id).await?;
-    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
+    let meeting = answers::detail(&mut tx, row, &user).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
     Ok((StatusCode::CREATED, Json(meeting)))
@@ -101,13 +107,14 @@ pub(crate) async fn create(
     request_body = MeetingChanges,
     responses(
         (status = 200, description = "The Meeting as it now is", body = Meeting),
+        (status = 403, description = "Not an Organiser of its club, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The Meeting is cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "An end not after the start, a text blank or too long, a link that is not http(s), a cleared start, more than 10 References, or one that is not in the shared catalogue (`reference_not_found`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn update(
-    admin: AdminUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
     Json(mut input): Json<MeetingChanges>,
@@ -123,7 +130,7 @@ pub(crate) async fn update(
         Some(references) => references.hold_targets(&mut tx).await,
         None => Ok(()),
     };
-    let open = lock_open(&mut tx, id).await?;
+    let open = lock_open(&mut tx, id, user.id, For::Organisers).await?;
     held?;
     let new = input.applied_to(&open.details)?;
     // Read under the lock, so edits are recorded in the order they are made.
@@ -160,7 +167,7 @@ pub(crate) async fn update(
     if let Some(references) = references {
         references.replace(&mut tx, row.id).await?;
     }
-    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
+    let meeting = answers::detail(&mut tx, row, &user).await?;
     tx.commit().await?;
     // Only a start, a place or a link is told.
     if changed.at != open.changed.at {
@@ -180,17 +187,18 @@ pub(crate) async fn update(
     params(("id" = Uuid, Path, description = "Meeting id")),
     responses(
         (status = 200, description = "The cancelled Meeting", body = Meeting),
+        (status = 403, description = "Not an Organiser of its club, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Already cancelled (`meeting_cancelled`)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn cancel(
-    admin: AdminUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<Json<Meeting>, ApiError> {
     let mut tx = state.db.begin().await?;
-    lock_open(&mut tx, id).await?;
+    lock_open(&mut tx, id, user.id, For::Organisers).await?;
     let row = meeting_query!(
         "UPDATE meetings SET cancelled_at = $2, updated_at = $2 WHERE id = $1 RETURNING",
         "",
@@ -199,7 +207,7 @@ pub(crate) async fn cancel(
     )
     .fetch_one(&mut *tx)
     .await?;
-    let meeting = answers::detail(&mut tx, row, &admin.0).await?;
+    let meeting = answers::detail(&mut tx, row, &user).await?;
     tx.commit().await?;
     state.timer_wake.notify_one();
     Ok(Json(meeting))
@@ -216,21 +224,29 @@ pub(crate) async fn cancel(
     params(("id" = Uuid, Path, description = "Meeting id")),
     responses(
         (status = 204, description = "Deleted"),
+        (status = 403, description = "Not an Organiser of its club, or a cookie-authenticated call without the web Origin", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such Meeting", body = Problem, content_type = "application/problem+json"),
     )
 )]
 pub(crate) async fn delete(
-    _: AdminUser,
+    user: AuthUser,
     State(state): State<AppState>,
     Path(id): Path<MeetingId>,
 ) -> Result<StatusCode, ApiError> {
-    let deleted = sqlx::query!("DELETE FROM meetings WHERE id = $1", id.get())
-        .execute(&state.db)
-        .await?
-        .rows_affected();
-    if deleted == 0 {
-        return Err(ApiError::NotFound);
-    }
+    let mut tx = state.db.begin().await?;
+    let club = sqlx::query_scalar!(
+        "SELECT club_id FROM meetings WHERE id = $1 FOR UPDATE",
+        id.get(),
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .flatten()
+    .ok_or(ApiError::NotFound)?;
+    require(&mut tx, BookClubId::from(club), user.id, For::Organisers).await?;
+    sqlx::query!("DELETE FROM meetings WHERE id = $1", id.get())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     state.timer_wake.notify_one();
     Ok(StatusCode::NO_CONTENT)
 }

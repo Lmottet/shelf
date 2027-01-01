@@ -65,6 +65,7 @@ struct Scheduled {
     changed_place: bool,
     changed_link: bool,
     cancelled_at: Option<OffsetDateTime>,
+    club_id: Option<Uuid>,
 }
 
 /// One push: its claim's key, with the Meeting.
@@ -180,8 +181,8 @@ async fn read(
 ) -> Result<(Vec<Scheduled>, HashSet<(Uuid, Kind, OffsetDateTime)>), ApiError> {
     let meetings = sqlx::query!(
         "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,
-                changed_start, changed_place, changed_link, cancelled_at
-         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
+                changed_start, changed_place, changed_link, cancelled_at, club_id
+         FROM meetings WHERE starts_at > $1 AND club_id IS NOT NULL ORDER BY starts_at, id",
         now,
     )
     .fetch_all(&state.db)
@@ -201,6 +202,7 @@ async fn read(
             changed_place: m.changed_place,
             changed_link: m.changed_link,
             cancelled_at: m.cancelled_at,
+            club_id: m.club_id,
         })
         .collect();
     let ids: Vec<_> = meetings.iter().map(|m| m.id).collect();
@@ -315,8 +317,12 @@ async fn recipients_of(
             return answers::users_answering(&state.db, meeting.id, Some(true)).await;
         }
     };
-    let users = sqlx::query_scalar!("SELECT id FROM users WHERE id IS DISTINCT FROM $1", skipped,)
-        .fetch_all(&state.db)
-        .await?;
+    let users = sqlx::query_scalar!(
+        "SELECT user_id FROM book_club_people WHERE club_id = $1 AND user_id IS DISTINCT FROM $2",
+        meeting.club_id,
+        skipped,
+    )
+    .fetch_all(&state.db)
+    .await?;
     Ok(users.into_iter().map(Into::into).collect())
 }

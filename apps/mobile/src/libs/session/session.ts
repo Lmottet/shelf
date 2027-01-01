@@ -374,6 +374,7 @@ const cachedMeSchema = z.object({
   google_name: z.string().nullish(),
   // Absent from a Me cached before it had one: the User stays signed in offline.
   language: z.enum(languages).default('fr'),
+  organiser: z.boolean().default(false),
 }) satisfies z.ZodType<Me>;
 
 function parseJson(raw: string): unknown {

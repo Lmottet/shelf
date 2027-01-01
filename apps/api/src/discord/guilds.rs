@@ -50,7 +50,7 @@ macro_rules! guild_query {
             $head
                 + r#" id, discord_id AS "discord_id: DiscordId", name, commands_enabled,
                       reactions_enabled, birthdays_enabled, songs_enabled,
-                      book_club_enabled, post_channel_id::text AS post_channel_id, left_at,
+                      book_club_id, post_channel_id::text AS post_channel_id, left_at,
                       silenced_until, next_song_at "#
                 + $tail,
             $($arg),*
@@ -76,7 +76,8 @@ pub(crate) struct Guild {
     birthdays_enabled: bool,
     songs_enabled: bool,
     /// Whether Meeting posts are on.
-    book_club_enabled: bool,
+    /// The one Book club whose Meetings are posted here; null for none.
+    book_club_id: Option<Uuid>,
     /// Discord's id of the channel for timed posts, if one is chosen.
     post_channel_id: Option<String>,
     /// When the bot was removed; null while it is in the Guild.
@@ -149,10 +150,10 @@ pub(crate) struct UpdateGuild {
     #[serde(default)]
     #[schema(value_type = Option<bool>)]
     songs_enabled: Patch<bool>,
-    /// Whether Meeting posts are on. Not nullable.
+    /// `null` posts no Meetings.
     #[serde(default)]
-    #[schema(value_type = Option<bool>)]
-    book_club_enabled: Patch<bool>,
+    #[schema(value_type = Option<Uuid>)]
+    book_club_id: Patch<Uuid>,
     /// Discord's id of the channel for timed posts, or null for none.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
@@ -194,7 +195,8 @@ pub(crate) async fn update(
     let reactions = input.reactions_enabled.required("reactions_enabled")?;
     let birthdays = input.birthdays_enabled.required("birthdays_enabled")?;
     let songs = input.songs_enabled.required("songs_enabled")?;
-    let book_club = input.book_club_enabled.required("book_club_enabled")?;
+    let sets_club = input.book_club_id.is_given();
+    let club = input.book_club_id.as_value().copied();
     let sets_channel = input.post_channel_id.is_given();
     let channel = input
         .post_channel_id
@@ -211,9 +213,14 @@ pub(crate) async fn update(
                songs_enabled = COALESCE($5, songs_enabled),
                post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,
                updated_at = $8,
-               book_club_enabled = COALESCE($9, book_club_enabled),
-               -- Reads the old switch: saving "on" again keeps the instant.
-               book_club_enabled_at = CASE WHEN $9 AND NOT book_club_enabled THEN $8
+               book_club_id = CASE WHEN $9 THEN $11 ELSE book_club_id END,
+               -- Kept in step until the column goes.
+               book_club_enabled = CASE WHEN $9 THEN $11::uuid IS NOT NULL
+                                        ELSE book_club_enabled END,
+               -- Reads the old club: choosing it again keeps the instant, and
+               -- another one posts nothing planned before now.
+               book_club_enabled_at = CASE WHEN $9 AND $11::uuid IS NOT NULL
+                                                AND book_club_id IS DISTINCT FROM $11 THEN $8
                                            ELSE book_club_enabled_at END,
                -- Turning Songs on picks a time, saying so again keeps it.
                next_song_at = CASE WHEN $5 AND NOT songs_enabled THEN $10
@@ -230,11 +237,16 @@ pub(crate) async fn update(
         sets_channel,
         channel,
         state.clock.now(),
-        book_club,
+        sets_club,
         timed_posts::song_time(state.clock.now()),
+        club,
     )
     .fetch_optional(&state.db)
-    .await?
+    .await
+    .map_err(crate::error::on_constraint(
+        "guilds_book_club_id_fkey",
+        ApiError::Validation("book_club_id is not a Book club".into()),
+    ))?
     .ok_or(ApiError::NotFound)?;
     let switched = [commands, reactions, birthdays, songs]
         .iter()

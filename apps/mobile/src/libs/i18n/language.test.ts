@@ -4,7 +4,14 @@ import type { Me } from '@shelf/contract';
 
 import { languageToShow } from './language';
 
-const ADA: Me = { id: '0b8f7a3e-5d1c-4c1e-9a55-3f0e2c1d4b6a', email: 'ada@example.com', display_name: 'Ada', role: 'member', language: 'fr' };
+const ADA: Me = {
+  id: '0b8f7a3e-5d1c-4c1e-9a55-3f0e2c1d4b6a',
+  email: 'ada@example.com',
+  display_name: 'Ada',
+  role: 'member',
+  language: 'fr',
+  organiser: false,
+};
 
 describe('the language the app speaks', () => {
   it.each([

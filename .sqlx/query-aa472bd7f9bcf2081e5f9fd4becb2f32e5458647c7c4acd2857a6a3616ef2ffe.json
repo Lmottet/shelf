@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO book_club_people (club_id, user_id, organiser, joined_at)\n         VALUES ($1, $2, false, $3)\n         ON CONFLICT (club_id, user_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa472bd7f9bcf2081e5f9fd4becb2f32e5458647c7c4acd2857a6a3616ef2ffe"
+}
