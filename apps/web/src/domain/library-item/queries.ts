@@ -231,5 +231,5 @@ export const useOwnAsOwned = () => useChangeOwnership('owned');
 /** "Got it" on the Wishlist. `then` runs even once the button is gone. */
 export const useGotIt = (then: () => void) => useChangeOwnership('owned', then);
 
-/** A Wishlist item becomes a borrowed one. The Loan, if any, is not this call's. */
+/** An item becomes a borrowed one. Its Loan is not this call's. */
 export const useOwnAsBorrowed = () => useChangeOwnership('borrowed');

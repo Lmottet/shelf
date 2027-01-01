@@ -46,6 +46,11 @@ export function useStartLoan(itemId: string) {
   return useMutation({ meta: loanChange, mutationFn: (loan: NewLoan) => unwrap(startLoan(itemId, loan)) });
 }
 
+/** As `useStartLoan`, for an item that is only just in your Library, so not known when the hook is called. */
+export function useStartLoanOn() {
+  return useMutation({ meta: loanChange, mutationFn: ({ itemId, loan }: { itemId: string; loan: NewLoan }) => unwrap(startLoan(itemId, loan)) });
+}
+
 const itemLoansQuery = (itemId: string) => ({
   meta: { shows: loanSubjects, editions: (loans: OwnLoan[]) => loans.map((loan) => loan.edition) },
   queryKey: libraryKeys.loans(itemId),

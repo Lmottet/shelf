@@ -9,6 +9,11 @@ layout or styling; what one screen does is in its code and tests. Principle numb
 Wherever you say who lent you a book or who you lend to, you pick a member by default; an option for
 someone outside the group lets you type a name instead.
 
+A book you borrow always has its Loan: who lent it is asked before the book goes into your Library, or
+before one you own is said to be borrowed, and closing the question borrows nothing. It is not asked
+where a member has recorded lending it to you. A borrowed book with no Loan (added before this rule,
+or whose Loan was refused) keeps offering "Who lent it?".
+
 ## "Yours" marks
 
 A list of books that is not your own Library marks each book you have: "you have it" (owned or

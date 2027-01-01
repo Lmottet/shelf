@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useHolders } from '@/domain/edition/queries';
 import { today } from '@/domain/library-item/item';
+import type { Lender } from '@/domain/library-item/take';
 import { useStartLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
 import { cn } from '@/utils/cn';
@@ -28,7 +29,8 @@ interface PersonLoanFormProps {
   /** `borrow`: who lent it to you, among those who own it. `lend`: whom you lend yours to. */
   way: 'borrow' | 'lend';
   editionId: string;
-  itemId: string;
+  /** The item lent or borrowed; absent while it is not in your Library yet, and `onChoose` answers. */
+  itemId?: string;
   heading: string;
   cancel: string;
   isFocused?: boolean;
@@ -36,7 +38,9 @@ interface PersonLoanFormProps {
   isPlain?: boolean;
   /** Told whether something is chosen or typed and not saved, by who decides on it beyond leaving the page. */
   onDirty?: (isDirty: boolean) => void;
-  onSaved: (name: string) => void;
+  onSaved?: (name: string) => void;
+  /** Told who was chosen, in the place of saving it. */
+  onChoose?: (lender: Lender) => void;
   onCancel: () => void;
 }
 
@@ -73,12 +77,13 @@ export function PersonLoanForm({
   isPlain = false,
   onDirty,
   onSaved,
+  onChoose,
   onCancel,
 }: Readonly<PersonLoanFormProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const id = useId();
   const { members, query } = usePeople(way, editionId);
-  const start = useStartLoan(itemId);
+  const start = useStartLoan(String(itemId));
   const form = useForm<Values>({ defaultValues: { person: '', name: '', since: today() } });
   const person = useWatch({ control: form.control, name: 'person' });
   const { isDirty } = useFormState({ control: form.control });
@@ -101,18 +106,22 @@ export function PersonLoanForm({
     const member = way === 'borrow' ? { lender_id: values.person } : { borrower_id: values.person };
     const who = values.person === OTHER ? { name: typed } : member;
     const shown = values.person === OTHER ? typed : (members.find((one) => one.id === values.person)?.name ?? '');
-    start.mutate(
-      // A cleared date is an unknown one.
-      { ...who, ...(values.since && { started_on: values.since }) },
-      {
-        onSuccess: () => {
-          // What opens next may ask before this form is gone.
-          report(false);
-          onDirty?.(false);
-          onSaved(shown);
-        },
+    // A cleared date is an unknown one.
+    const loan = { ...who, ...(values.since && { started_on: values.since }) };
+    // What opens next may ask before this form is gone.
+    if (onChoose) {
+      report(false);
+      onDirty?.(false);
+      onChoose({ loan, name: shown });
+      return;
+    }
+    start.mutate(loan, {
+      onSuccess: () => {
+        report(false);
+        onDirty?.(false);
+        onSaved?.(shown);
       },
-    );
+    });
   };
   // An earlier refusal of the server is not said beside what a field now says.
   const submit = form.handleSubmit(save, () => {

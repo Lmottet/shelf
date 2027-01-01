@@ -54,7 +54,7 @@ function Missing({ edition, headingId, onAsk }: Readonly<{ edition: Edition; hea
   const take = useTakeBook((item, loan) => {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${CSS.escape(headingId)}`)?.focus());
     if (!isLenderUnknown(item.ownership, loan)) return;
-    // Who lent it is asked on your own view of the book.
+    // Its Loan could not be recorded: who lent it is asked again on your own view.
     onAsk(true);
     void navigate({ to: '/books/$editionId', params: { editionId: edition.id }, search: {} });
   });

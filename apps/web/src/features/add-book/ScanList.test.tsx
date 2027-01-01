@@ -11,6 +11,7 @@ import {
   getListBorrowedLoansUrl,
   getLookupIsbnUrl,
   getSearchEditionsUrl,
+  getStartLoanUrl,
   getUpdateLibraryItemUrl,
 } from '@shelf/contract';
 import type { BorrowedLoan, Edition, LookupResult, Ownership, OwnLibraryItem } from '@shelf/contract/model';
@@ -81,6 +82,8 @@ const aLoanOf = (isbn: string, name: string | null): BorrowedLoan => ({
   lender: { id: 'u2', display_name: name },
 });
 
+const urlStartLoan = apiUrl(getStartLoanUrl(':id'));
+
 /** Adds and changes of ownership on the held library; `refused` answers an add with that problem instead. */
 function writes(
   held: { items: OwnLibraryItem[] },
@@ -90,6 +93,11 @@ function writes(
   const sent: string[] = [];
   server.use(
     http.get(urlListBorrowedLoans, () => HttpResponse.json(loans)),
+    http.post(urlStartLoan, async ({ request }) => {
+      const { name } = (await request.json()) as { name: string };
+      sent.push(`lent by ${name}`);
+      return HttpResponse.json({}, { status: 201 });
+    }),
     http.post(urlAddBorrowedItem, ({ params }) => {
       sent.push(`take ${String(params['id'])}`);
       const loan = loans.find((other) => other.id === params['id']);
@@ -142,6 +150,13 @@ const clear = async (user: ReturnType<typeof onAPhone>['user']) => {
   await user.click(await press('Clear the list'));
   await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Clear' }));
 };
+/** Answers "Who from?" with someone outside the group. */
+async function lend(user: ReturnType<typeof onAPhone>['user']) {
+  const form = await screen.findByRole('form', { name: 'Who from?' });
+  await user.selectOptions(within(form).getByLabelText('Lent by'), 'Someone else');
+  await user.type(within(form).getByRole('textbox', { name: 'Their name' }), 'Ana');
+  await user.click(within(form).getByRole('button', { name: 'Save' }));
+}
 const list = () => screen.findByRole('region', { name: 'Scanned books' });
 const choice = (name = 'Add them as') => screen.findByRole('combobox', { name });
 const choiceFor = (title: string) => choice(`Add ${title} as`);
@@ -442,9 +457,11 @@ describe('owned, Wishlist or borrowed', () => {
     const row = await entry(darkness);
     expect(await row.findByText(said)).toBeInTheDocument();
     await phone.user.click(await press('Add to my library'));
+    const isBorrowing = chosen === 'borrowed' && write !== undefined;
+    if (isBorrowing) await lend(phone.user);
 
     await gone();
-    expect(sent).toEqual(write ? [write(item?.id ?? '')] : []);
+    expect(sent).toEqual(write ? [write(item?.id ?? ''), ...(isBorrowing ? ['lent by Ana'] : [])] : []);
   });
 
   it('lets one book differ from the list, whatever the list becomes', async () => {
@@ -458,9 +475,10 @@ describe('owned, Wishlist or borrowed', () => {
     expect(await choiceFor(darkness)).toHaveValue('borrowed');
     expect(await choiceFor(piranesi)).toHaveValue('wishlist');
     await phone.user.click(await press('Add to my library'));
+    await lend(phone.user);
 
     await gone();
-    expect(sent).toEqual([`add borrowed edition-${DARKNESS}`, `add wishlist edition-${PIRANESI}`]);
+    expect(sent).toEqual([`add borrowed edition-${DARKNESS}`, 'lent by Ana', `add wishlist edition-${PIRANESI}`]);
   });
 
   it('keeps both choices over a reload, over what the address says', async () => {
@@ -544,6 +562,7 @@ describe('the list’s choice and the page it is shown on', () => {
     await phone.user.click(await within(await list()).findByRole('link', { name: 'Not this book' }));
     await phone.user.type(await screen.findByRole('textbox', { name: 'Title' }), piranesi);
     await phone.user.click(screen.getByRole('button', { name: /borrowed/i }));
+    await lend(phone.user);
 
     await vi.waitFor(async () => {
       expect(within(await list()).getAllByRole('listitem')).toHaveLength(1);
@@ -594,6 +613,7 @@ describe('the page’s choice after adding by hand, with one picked on the list'
     await phone.user.click(await within(await list()).findByRole('link', { name: 'Add it by hand' }));
     await phone.user.type(await screen.findByRole('textbox', { name: 'Title' }), piranesi);
     await phone.user.click(screen.getByRole('button', { name: pressed }));
+    if (picked === 'borrowed') await lend(phone.user);
 
     await gone();
     expect(phone.router.state.location.search).toEqual(expected);
@@ -621,6 +641,7 @@ describe('a book added by hand with a choice of its own, from a list shown on th
     await phone.user.click(await within(await list()).findByRole('link', { name: 'Not this book' }));
     await phone.user.type(await screen.findByRole('textbox', { name: 'Title' }), piranesi);
     await phone.user.click(screen.getByRole('button', { name: /borrowed/i }));
+    await lend(phone.user);
 
     await vi.waitFor(async () => {
       expect(within(await list()).getAllByRole('listitem')).toHaveLength(1);
@@ -650,21 +671,32 @@ describe('borrowed books', () => {
     expect(screen.queryByRole('button', { name: /Who lent it/ })).not.toBeInTheDocument();
   });
 
-  it('asks from whom only after adding, one form at a time', async () => {
+  it('asks from whom before adding, and keeps a book whose question was closed', async () => {
     lookups();
-    const phone = arriveOnAPhone('/library/add?as=borrowed', anItemOf(PIRANESI, 'wishlist'));
-    writes(phone.held);
+    const wished = anItemOf(PIRANESI, 'wishlist');
+    const phone = arriveOnAPhone('/library/add?as=borrowed', wished);
+    const sent = writes(phone.held);
 
     await scanAll(phone, DARKNESS, PIRANESI);
     const row = await entry(darkness);
     expect(await row.findByText('Will be added as borrowed.')).toBeInTheDocument();
-    expect(screen.queryByRole('form', { name: /Who lent it/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Who from?' })).not.toBeInTheDocument();
     await phone.user.click(await press('Add to my library'));
 
-    await gone();
-    expect(await screen.findByRole('form', { name: `Who lent it? ${piranesi}` })).toBeInTheDocument();
-    expect(screen.getAllByRole('form', { name: /Who lent it/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: `Who lent it? ${darkness}` })).toBeInTheDocument();
+    // Nothing is written before the answer.
+    await screen.findByRole('form', { name: 'Who from?' });
+    expect(sent).toEqual([]);
+    await lend(phone.user);
+    await vi.waitFor(() => {
+      expect(screen.getByRole('dialog')).toHaveTextContent(piranesi);
+    });
+    await phone.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await vi.waitFor(async () => {
+      expect(within(await list()).getAllByRole('listitem')).toHaveLength(1);
+    });
+    expect(await entry(piranesi)).toBeDefined();
+    expect(sent).toEqual([`add borrowed edition-${DARKNESS}`, 'lent by Ana']);
   });
 
   it('borrows a book found to be on your wishlist when the add is refused', async () => {
@@ -678,9 +710,10 @@ describe('borrowed books', () => {
 
     await scanAll(phone, DARKNESS);
     await phone.user.click(await press('Add to my library'));
+    await lend(phone.user);
 
     await gone();
-    expect(sent).toEqual([`add borrowed edition-${DARKNESS}`, `change borrowed ${wished.id}`]);
+    expect(sent).toEqual([`add borrowed edition-${DARKNESS}`, `change borrowed ${wished.id}`, 'lent by Ana']);
   });
 });
 
