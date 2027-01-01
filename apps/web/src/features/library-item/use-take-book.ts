@@ -4,9 +4,11 @@ import { latestPress } from '@/components/feedback/latest-press';
 import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useTakeEdition, type RecordedLoan } from '@/domain/library-item/take';
 
+import { useAskLender } from './LenderAsk';
+
 /** The presses that put a book in your Library. `onTaken` runs once it is there, with the Loan if one was recorded. */
 export function useTakeBook(onTaken: (item: OwnLibraryItem, loan?: RecordedLoan) => void) {
-  const put = useTakeEdition(({ item, loan }) => {
+  const put = useTakeEdition(useAskLender(), ({ item, loan }) => {
     onTaken(item, loan);
   });
   const own = useOwnAsOwned();

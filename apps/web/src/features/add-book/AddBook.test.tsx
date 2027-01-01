@@ -262,9 +262,9 @@ describe('a borrowed book', () => {
     const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
 
     await user.click(await press(`Borrowed: ${TITLE}`));
-    const form = await screen.findByRole('form', { name: `Who lent it? ${TITLE}` });
-    // It never takes focus from the field by itself.
-    expect(field()).toHaveFocus();
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    // Nothing is in your Library before it is answered.
+    expect(held.items).toEqual([]);
     await within(form).findByRole('option', { name: 'Marc' });
     expect(within(form).queryByRole('option', { name: 'Zoé' })).not.toBeInTheDocument();
     await user.selectOptions(within(form).getByLabelText('Lent by'), 'Marc');
@@ -272,6 +272,46 @@ describe('a borrowed book', () => {
 
     expect(await screen.findByText('Borrowed from Marc')).toBeInTheDocument();
     expect(loans).toEqual([{ lender_id: 'u2', started_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string }]);
+  });
+});
+
+describe('a Loan that is refused', () => {
+  it('is said in the question, keeps the name, and adds the book once', async () => {
+    const held = fakeLibrary();
+    const edition = anEdition();
+    lookupAnswers(found(edition));
+    let adds = 0;
+    let isRefused = true;
+    const holdersUrl = apiUrl(getGetEditionHoldersUrl(edition.id));
+    server.use(
+      borrowedLoans(),
+      http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+      http.post(urlAddLibraryItem, () => {
+        adds += 1;
+        const item = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
+        held.items = [item];
+        return HttpResponse.json(item, { status: 201 });
+      }),
+      http.post(urlStartLoan, () => {
+        if (!isRefused) return HttpResponse.json({}, { status: 201 });
+        isRefused = false;
+        return problemResponse(aProblem(503, 'unavailable'));
+      }),
+    );
+    const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
+
+    await user.click(await press(`Borrowed: ${TITLE}`));
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    await user.selectOptions(within(form).getByLabelText('Lent by'), 'Someone else');
+    await user.type(within(form).getByRole('textbox', { name: 'Their name' }), 'Lou');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await within(form).findByRole('alert')).toBeVisible();
+    expect(within(form).getByRole('textbox', { name: 'Their name' })).toHaveValue('Lou');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Borrowed from Lou')).toBeInTheDocument();
+    expect(adds).toBe(1);
   });
 });
 
@@ -499,14 +539,21 @@ describe('a borrowed add refused because the book is already borrowed', () => {
   const urlItemLoans = apiUrl(getListItemLoansUrl(item.id));
 
   it.each([
-    ['a member recorded its Loan', [aMember], [], false],
-    ['you recorded its Loan yourself', [], [byName], false],
-    ['no Loan is recorded', [], [], true],
-  ])('when %s', async (_case, theirs, yours, isAsked) => {
+    ['a member recorded its Loan', [aMember], [], []],
+    ['you recorded its Loan yourself', [], [byName], []],
+    ['no Loan is recorded', [], [], ['Lou']],
+  ])('when %s', async (_case, theirs, yours, recorded) => {
     const held = fakeLibrary();
+    const sent: string[] = [];
+    const holdersUrl = apiUrl(getGetEditionHoldersUrl(edition.id));
     lookupAnswers(found(edition));
     catalogue();
     server.use(
+      http.get(holdersUrl, () => HttpResponse.json({ owners: [], others: [], same_tome: [] })),
+      http.post(urlStartLoan, async ({ request }) => {
+        sent.push(((await request.json()) as { name: string }).name);
+        return HttpResponse.json({}, { status: 201 });
+      }),
       http.get(urlListBorrowedLoans, () => HttpResponse.json(theirs)),
       http.get(urlItemLoans, () => HttpResponse.json(yours)),
       http.post(urlAddLibraryItem, () => {
@@ -519,11 +566,15 @@ describe('a borrowed add refused because the book is already borrowed', () => {
 
     await user.type(await screen.findByRole('textbox', { name: 'ISBN' }), ISBN);
     await user.click(await press(`Borrowed: ${TITLE}`));
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    await user.selectOptions(within(form).getByLabelText('Lent by'), 'Someone else');
+    await user.type(within(form).getByRole('textbox', { name: 'Their name' }), 'Lou');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
 
+    // Asked once: what was answered is recorded only where nothing was.
     expect(await screen.findByRole('region', { name: 'Just added' })).toHaveTextContent(TITLE);
-    const asked = screen.findByRole('combobox', { name: 'Lent by' }, { timeout: 500 });
-    if (isAsked) await expect(asked).resolves.toBeInTheDocument();
-    else await expect(asked).rejects.toThrow();
+    expect(sent).toEqual(recorded);
+    expect(screen.queryByRole('combobox', { name: 'Lent by' })).not.toBeInTheDocument();
   });
 });
 

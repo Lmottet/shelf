@@ -269,7 +269,7 @@ function Standing({ item, page, onStarted, isShelf, onPosition, finish, menu, af
   return (
     <div className='flex flex-col items-start gap-1'>
       <div className='flex flex-wrap items-center gap-2 empty:hidden'>
-        <StartReading item={item} page={page} onStarted={onStarted} />
+        <StartReading item={item} page={page} isOnShelf={isShelf} onStarted={onStarted} />
         {isShelf ? null : buttons}
       </div>
       {isShelf ? (

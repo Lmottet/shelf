@@ -21,6 +21,7 @@ import { useSetOwnership } from '@/domain/library-item/record';
 import { isLenderUnknown, useBorrowPress } from '@/domain/library-item/take';
 import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
+import { useAskLender } from '@/features/library-item/LenderAsk';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 
 import { Failure, field, filled, FormButtons, RowMenu, Section, touch, unlabelled, useEditing } from './Parts';
@@ -162,8 +163,8 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
   const giveBack = useReturnLoan();
   const set = useSetOwnership(item.id);
   const own = useOwnAsOwned();
-  // Without a Loan a member recorded, from whom is asked.
-  const wished = useBorrowPress(item, ({ item: borrowed, loan }) => {
+  // From whom is asked before; a Loan that could not be recorded is asked again here.
+  const wished = useBorrowPress(item, useAskLender(), ({ item: borrowed, loan }) => {
     if (isLenderUnknown(borrowed.ownership, loan)) onAsk(true);
   });
 

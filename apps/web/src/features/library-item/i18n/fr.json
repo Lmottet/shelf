@@ -87,13 +87,13 @@
     "other": "Quelqu’un d’autre",
     "name": "Son nom",
     "since": "Depuis le",
-    "skip": "Passer",
     "chooseFirst": "Choisis qui te l’a prêté.",
     "nameRequired": "Écris son nom.",
     "nameTooLong": "100 caractères maximum.",
     "future": "Pas après aujourd’hui.",
     "borrower": "Prêté à",
-    "chooseBorrower": "Choisis à qui tu le prêtes."
+    "chooseBorrower": "Choisis à qui tu le prêtes.",
+    "askTitle": "Prêté par qui ?"
   },
   "progress": {
     "page": "Page",

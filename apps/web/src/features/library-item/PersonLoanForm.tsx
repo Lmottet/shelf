@@ -1,5 +1,7 @@
 import { useEffect, useId } from 'react';
 
+import { useMutation } from '@tanstack/react-query';
+
 import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -17,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useHolders } from '@/domain/edition/queries';
 import { today } from '@/domain/library-item/item';
+import type { Lender } from '@/domain/library-item/take';
 import { useStartLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
 import { cn } from '@/utils/cn';
@@ -28,7 +31,8 @@ interface PersonLoanFormProps {
   /** `borrow`: who lent it to you, among those who own it. `lend`: whom you lend yours to. */
   way: 'borrow' | 'lend';
   editionId: string;
-  itemId: string;
+  /** The item lent or borrowed; absent while it is not in your Library yet, and `onChoose` answers. */
+  itemId?: string;
   heading: string;
   cancel: string;
   isFocused?: boolean;
@@ -36,7 +40,9 @@ interface PersonLoanFormProps {
   isPlain?: boolean;
   /** Told whether something is chosen or typed and not saved, by who decides on it beyond leaving the page. */
   onDirty?: (isDirty: boolean) => void;
-  onSaved: (name: string) => void;
+  onSaved?: (name: string) => void;
+  /** Saves who was chosen, in the place of recording a Loan here; a refusal is said here too. */
+  onChoose?: (lender: Lender) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -73,18 +79,24 @@ export function PersonLoanForm({
   isPlain = false,
   onDirty,
   onSaved,
+  onChoose,
   onCancel,
 }: Readonly<PersonLoanFormProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const id = useId();
   const { members, query } = usePeople(way, editionId);
-  const start = useStartLoan(itemId);
+  const start = useStartLoan(String(itemId));
+  // What `onChoose` calls declares what it changes.
+  const choose = useMutation({ meta: { modifies: [] }, mutationFn: async (lender: Lender) => onChoose?.(lender) });
+  const isBusy = start.isPending || choose.isPending;
+  const failure = onChoose ? choose.error : start.error;
   const form = useForm<Values>({ defaultValues: { person: '', name: '', since: today() } });
   const person = useWatch({ control: form.control, name: 'person' });
   const { isDirty } = useFormState({ control: form.control });
   const { setFocus } = form;
 
-  const report = useDirty(isDirty);
+  // Asked in a dialog that nothing leaves the page from, and that answers to leave it: nothing to guard.
+  const report = useDirty(!onChoose && isDirty);
   useEffect(() => {
     onDirty?.(isDirty);
     return () => {
@@ -96,27 +108,34 @@ export function PersonLoanForm({
     if (isFocused) setFocus('person');
   }, [isFocused, setFocus]);
 
+  const finish = (shown: string) => {
+    // What opens next may ask before this form is gone.
+    report(false);
+    onDirty?.(false);
+    onSaved?.(shown);
+  };
+
   const save = (values: Values) => {
     const typed = values.name.trim();
     const member = way === 'borrow' ? { lender_id: values.person } : { borrower_id: values.person };
     const who = values.person === OTHER ? { name: typed } : member;
     const shown = values.person === OTHER ? typed : (members.find((one) => one.id === values.person)?.name ?? '');
-    start.mutate(
-      // A cleared date is an unknown one.
-      { ...who, ...(values.since && { started_on: values.since }) },
-      {
-        onSuccess: () => {
-          // What opens next may ask before this form is gone.
-          report(false);
-          onDirty?.(false);
-          onSaved(shown);
-        },
+    // A cleared date is an unknown one.
+    const loan = { ...who, ...(values.since && { started_on: values.since }) };
+    if (onChoose) {
+      choose.mutate({ loan, name: shown });
+      return;
+    }
+    start.mutate(loan, {
+      onSuccess: () => {
+        finish(shown);
       },
-    );
+    });
   };
   // An earlier refusal of the server is not said beside what a field now says.
   const submit = form.handleSubmit(save, () => {
     start.reset();
+    choose.reset();
   });
 
   // Asked of someone outside the group only.
@@ -126,7 +145,7 @@ export function PersonLoanForm({
   };
 
   const saveButton = (
-    <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={start.isPending}>
+    <Button type='submit' variant={isPlain ? 'default' : 'outline'} className={field} disabled={isBusy}>
       {t('save')}
     </Button>
   );
@@ -135,7 +154,7 @@ export function PersonLoanForm({
       type='button'
       variant={isPlain ? 'outline' : 'ghost'}
       className={field}
-      disabled={start.isPending}
+      disabled={isBusy}
       onClick={() => {
         report(false);
         onCancel();
@@ -199,7 +218,7 @@ export function PersonLoanForm({
               </div>
             )}
           </div>
-          {start.error ? <ErrorAlert>{t(errorMessageKey(start.error))}</ErrorAlert> : null}
+          {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
           {query.isError ? <LoadFailure error={query.error} onRetry={() => void query.refetch()} /> : null}
           {/* A dialog's buttons are at its foot, Cancel first, as in every other. */}
           {isPlain ? (

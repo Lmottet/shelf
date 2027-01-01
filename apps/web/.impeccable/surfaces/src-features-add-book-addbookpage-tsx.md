@@ -17,7 +17,7 @@ Constraints: DESIGN.md world, WCAG 2.2 AA, fr and en, no drawers, no toasts.
 - Owned is the one sage action; wishlist and borrowed quieter beside it.
 - Lookup states take the book's place; "not a valid ISBN" sits under the field.
 - "Just added" is one shelf of covers, newest first, a pill saying how each was added, scrolling sideways.
-- "From whom" opens under the shelf, named after the book, without taking focus; a skipped one keeps "Who lent it?".
+- "Who lent it?" is asked in a dialog before a borrowed book is added (docs/pages/shared.md); one whose Loan was refused keeps "Who lent it?" on the shelf, its form under it.
 - By hand: one narrow form, matching books under the title; language is a dropdown, empty by default.
 - "Too many lookups" says how long: the API exposes Retry-After and ApiError carries it.
 

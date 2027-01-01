@@ -16,6 +16,8 @@ interface StartReadingProps {
   page: ActingPage;
   again?: boolean;
   isLead?: boolean;
+  /** Three books stand side by side on a phone: the word alone fits under one. */
+  isOnShelf?: boolean;
   onStarted?: () => void;
 }
 
@@ -27,7 +29,7 @@ const wording = {
 } as const;
 
 /** Start, or `again` once finished or abandoned, in one press. */
-export function StartReading({ item, page, again = false, isLead = false, onStarted }: Readonly<StartReadingProps>) {
+export function StartReading({ item, page, again = false, isLead = false, isOnShelf = false, onStarted }: Readonly<StartReadingProps>) {
   const { t } = useTranslation(['libraryItem', 'errors']);
   const start = useStartReading(item);
   const isOffered = item.reading_status === 'not_started' || (again && item.reading_status !== 'reading');
@@ -52,13 +54,12 @@ export function StartReading({ item, page, again = false, isLead = false, onStar
         <Button
           variant={isLead ? 'default' : 'outline'}
           size='sm'
-          // Three books stand side by side on a phone: the word alone fits under one, the icon does not.
-          className={cn('max-sm:h-11', !isLead && 'max-sm:px-2 max-sm:text-xs max-sm:has-[>svg]:px-2')}
+          className={cn('max-sm:h-11', isOnShelf && 'max-sm:px-2 max-sm:text-xs max-sm:has-[>svg]:px-2')}
           disabled={start.isPending}
           aria-label={label}
           onClick={begin}
         >
-          <Icon aria-hidden className={isLead ? undefined : 'max-sm:hidden'} />
+          <Icon aria-hidden className={isOnShelf ? 'max-sm:hidden' : undefined} />
           {t(text)}
         </Button>
       ) : null}

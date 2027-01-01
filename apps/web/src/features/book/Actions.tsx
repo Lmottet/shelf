@@ -18,7 +18,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { resumed } from '@/domain/library-item/reading';
 import { useChangeReading, useClearRating, useSetOwnership } from '@/domain/library-item/record';
+import { useMarkBorrowed } from '@/domain/library-item/take';
 import { SeriesForm } from '@/features/edition-fields/SeriesForm';
+import { useAskLender } from '@/features/library-item/LenderAsk';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { useRemoval } from '@/features/library-item/Removal';
 
@@ -29,10 +31,11 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
   const change = useChangeReading(item.id);
   const clear = useClearRating(item.id);
   const set = useSetOwnership(item.id);
+  const borrow = useMarkBorrowed(useAskLender());
   const removal = useRemoval(item);
   const finished = item.reading_status === 'finished' ? item.current_reading : null;
   return {
-    error: latestPress(change, clear, set, removal).error,
+    error: latestPress(change, clear, set, borrow, removal).error,
     dialog: removal.dialog,
     remove: removal.start,
     isWished: item.ownership === 'wishlist',
@@ -52,7 +55,12 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
       set.mutate('wishlist');
     },
     toBorrowed: () => {
-      set.mutate('borrowed', { onSuccess: onBorrowed });
+      borrow.mutate(item, {
+        onSuccess: (taken) => {
+          // Closed before its Loan could be recorded: it is asked again on the page.
+          if (taken && !taken.loan) onBorrowed();
+        },
+      });
     },
   };
 }

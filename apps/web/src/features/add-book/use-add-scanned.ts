@@ -5,6 +5,7 @@ import type { Edition, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 import { useConfirmLookup } from '@/domain/edition/queries';
 import { useReadOwnItems } from '@/domain/library-item/queries';
 import { pressFor, useChange, useTake, type Taken } from '@/domain/library-item/take';
+import { useAskLender } from '@/features/library-item/LenderAsk';
 
 import { useAdded } from './Added';
 import { useScanList } from './scan-list';
@@ -23,8 +24,9 @@ export interface ReadyBook {
  * done; one that fails stays, with what went wrong.
  */
 export function useAddScanned() {
-  const take = useTake();
-  const change = useChange();
+  const askLender = useAskLender();
+  const take = useTake(askLender);
+  const change = useChange(askLender);
   const confirm = useConfirmLookup();
   const readOwnItems = useReadOwnItems();
   const scans = useScanList();
@@ -37,11 +39,11 @@ export function useAddScanned() {
     setFailures((held) => new Map(held).set(isbn, error));
   };
 
-  /** The book as added or changed, or `null` for one there is nothing to do with. */
-  const put = async (edition: Edition, as: Ownership, items: readonly OwnLibraryItem[]): Promise<Taken | null> => {
+  /** The book as added or changed, `null` if who lent it was not said, nothing for one there is nothing to do with. */
+  const put = async (edition: Edition, as: Ownership, items: readonly OwnLibraryItem[]): Promise<Taken | null | undefined> => {
     const held = items.find((item) => item.edition.id === edition.id);
     if (!held) return take(edition, as);
-    return pressFor(held.ownership, as) === 'skip' ? null : change(held, as);
+    return pressFor(held.ownership, as) === 'skip' ? undefined : change(held, as);
   };
 
   const run = async (books: readonly ReadyBook[]) => {
@@ -57,6 +59,8 @@ export function useAddScanned() {
       try {
         const edition = book.edition ?? (await confirm.mutateAsync(book.isbn));
         const done = await put(edition, book.as, items);
+        // Kept in the list, to be pressed again.
+        if (done === null) continue;
         if (done) add(addedBook(done.item, done.loan));
         scans.remove(book.isbn);
       } catch (error) {

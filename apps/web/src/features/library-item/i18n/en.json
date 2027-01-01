@@ -87,13 +87,13 @@
     "other": "Someone else",
     "name": "Their name",
     "since": "Since",
-    "skip": "Skip",
     "chooseFirst": "Choose who lent it.",
     "nameRequired": "Type their name.",
     "nameTooLong": "100 characters at most.",
     "future": "Not after today.",
     "borrower": "Lent to",
-    "chooseBorrower": "Choose who you lend it to."
+    "chooseBorrower": "Choose who you lend it to.",
+    "askTitle": "Who from?"
   },
   "progress": {
     "page": "Page",

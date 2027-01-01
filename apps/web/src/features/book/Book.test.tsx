@@ -22,6 +22,7 @@ import {
   getRemoveEditionSeriesUrl,
   getRemoveLibraryItemUrl,
   getSetEditionSeriesUrl,
+  getStartLoanUrl,
   getUpdateLibraryItemUrl,
   getUpdateReadingUrl,
   getViewLibraryUrl,
@@ -86,6 +87,13 @@ function graceHas(item: OwnLibraryItem) {
     get(getListLibraryItemReadingsUrl('lib-2', item.id), () => HttpResponse.json([])),
     get(getListLibraryItemLoansUrl('lib-2', item.id), () => HttpResponse.json([])),
   );
+}
+
+/** Answers "Who from?" with someone outside the group. */
+async function answerLender(user: ReturnType<typeof open>['user'], form: HTMLElement) {
+  await user.selectOptions(within(form).getByLabelText('Lent by'), 'Someone else');
+  await user.type(within(form).getByRole('textbox', { name: 'Their name' }), 'Lou');
+  await user.click(within(form).getByRole('button', { name: 'Save' }));
 }
 
 describe('A book', () => {
@@ -308,23 +316,49 @@ describe('A book', () => {
     expect(router.state.location.search).toEqual({ with: 'lib-2' });
   });
 
-  it('goes to your view to ask who lent a book borrowed from someone’s copy', async () => {
+  it('asks who lent a book borrowed from someone’s copy before taking it', async () => {
     const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
     const library = fakeLibrary();
     graceHas(item);
+    const sent: string[] = [];
     server.use(
       get(getListBorrowedLoansUrl(), () => HttpResponse.json([])),
       post(getAddLibraryItemUrl(), () => {
+        sent.push('add');
         library.items = [item];
         return HttpResponse.json(item, { status: 201 });
+      }),
+      post(getStartLoanUrl(item.id), () => {
+        sent.push('loan');
+        return HttpResponse.json({}, { status: 201 });
       }),
     );
     const { user, router } = open(item, '?with=lib-2');
 
     await user.click(await screen.findByRole('button', { name: 'Borrowed: Kindred' }));
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    expect(sent).toEqual([]);
+    await answerLender(user, form);
 
-    expect(await screen.findByText('Who from?')).toBeVisible();
-    expect(router.state.location.search).toEqual({});
+    await waitFor(() => {
+      expect(sent).toEqual(['add', 'loan']);
+    });
+    expect(router.state.location.search).toEqual({ with: 'lib-2' });
+  });
+
+  it('borrows nothing when the question of who lent it is closed', async () => {
+    const item = anItem('Kindred');
+    fakeLibrary();
+    graceHas(item);
+    server.use(get(getListBorrowedLoansUrl(), () => HttpResponse.json([])));
+    const { user } = open(item, '?with=lib-2');
+
+    await user.click(await screen.findByRole('button', { name: 'Borrowed: Kindred' }));
+    // An add here would have no handler and fail the test.
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Borrowed: Kindred' })).toBeEnabled();
   });
 
   it('keeps what you were typing while you look at someone else’s copy', async () => {
@@ -403,17 +437,28 @@ describe('A book', () => {
     const item = anItem('Kindred');
     const library = fakeLibrary(item);
     reads(item);
+    const sent: string[] = [];
     server.use(
       patch(getUpdateLibraryItemUrl(item.id), () => {
+        sent.push('change');
         library.items = [{ ...item, ownership: 'borrowed' }];
         return HttpResponse.json(library.items[0]);
+      }),
+      post(getStartLoanUrl(item.id), () => {
+        sent.push('loan');
+        return HttpResponse.json({}, { status: 201 });
       }),
     );
     const { user } = open(item);
 
     await screen.findByRole('button', { name: 'Start Kindred' });
     await act(user, 'It’s borrowed');
-    expect(await screen.findByRole('form', { name: 'Who from?' })).toBeVisible();
+    const form = await screen.findByRole('form', { name: 'Who from?' });
+    expect(sent).toEqual([]);
+    await answerLender(user, form);
+    await waitFor(() => {
+      expect(sent).toEqual(['change', 'loan']);
+    });
   });
 
   it('offers only what concerns the book itself when you do not hold it', async () => {
