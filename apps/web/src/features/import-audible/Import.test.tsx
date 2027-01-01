@@ -18,7 +18,7 @@ import { anItem, fakeLibrary } from '@/test/library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
-const BOOKS = [
+const BOOKS: Record<string, string>[] = [
   { ASIN: 'B000000001', Title: 'The Salt Lantern', 'Is Finished': 'Yes', 'Book Series Info': 'asin:B1,title:Tides', Subtitle: 'Book 2' },
   { ASIN: 'B000000002', Title: 'Borrowed Time', 'Acquisition Method': 'Not Available' },
 ];
@@ -45,7 +45,7 @@ function emptyCatalogue() {
     http.get(urlByAsin, () => problemResponse(aProblem(404, 'not_found'))),
     http.get(urlSearch, () => HttpResponse.json({ editions: [], more: false })),
     http.put(urlPutByAsin, async ({ params, request }) => {
-      sent.push([params.asin, await request.json()]);
+      sent.push([params['asin'], await request.json()]);
       return HttpResponse.json(item.edition, { status: 201 });
     }),
     http.post(urlAddItem, async ({ request }) => {

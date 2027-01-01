@@ -82,11 +82,11 @@ export function listening(rows: readonly Record<string, string>[]) {
     const stretch = stretchOf(row);
     if (!stretch) continue;
     const { startDay, day, from, to, length } = stretch;
-    const book = books.get(row.ASIN ?? '') ?? { length: 0, stretches: new Map<string, Stretch>() };
+    const book = books.get(row['ASIN'] ?? '') ?? { length: 0, stretches: new Map<string, Stretch>() };
     book.length = Math.max(book.length, length);
     // The export repeats a stretch once for each name the book goes by.
     book.stretches.set(`${day} ${from} ${to}`, { startDay, day, from, to });
-    books.set(row.ASIN ?? '', book);
+    books.set(row['ASIN'] ?? '', book);
   }
   return (asin: string, isFinished: boolean): Pass[] => {
     const book = books.get(asin);

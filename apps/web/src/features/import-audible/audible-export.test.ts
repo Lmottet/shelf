@@ -14,7 +14,7 @@ async function read(library: Record<string, string>[], history: Record<string, s
 describe('reading an Audible export', () => {
   it('reads the books of a zip, without podcasts, returned books and translators', async () => {
     const books = await read([
-      { ASIN: 'B000000001', Title: 'Salt &amp; Lanterns', Authors: 'Mira Vale,Ned Orr - translator', 'Length in Minutes': '700', Language: 'en' },
+      { ASIN: 'B000000001', Title: 'Salt &amp; Lanterns', Authors: 'Mira Vale,Tom Orr - translator', 'Length in Minutes': '700', Language: 'en' },
       { ASIN: 'B000000002', Title: 'A podcast', 'Content Type': 'Podcast' },
       { ASIN: 'B000000003', Title: 'Sent back', Ownership: 'Revoked' },
       { ASIN: 'B000000004', Title: 'On loan from a membership', 'Acquisition Method': 'Not Available' },

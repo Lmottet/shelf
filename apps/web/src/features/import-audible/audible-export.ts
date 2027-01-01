@@ -32,23 +32,23 @@ const decoded = (text: string) => new DOMParser().parseFromString(text, 'text/ht
 const cut = (text: string, most: number) => Array.from(text).slice(0, most).join('');
 
 function bookOf(row: Record<string, string>, passes: ReturnType<typeof listening>): AudibleBook | null {
-  const asin = row.ASIN ?? '';
-  const title = cut(decoded(row.Title ?? ''), LIMITS.title);
-  const isBook = row['Content Type'] !== 'Podcast' && row.Ownership !== 'Revoked';
+  const asin = row['ASIN'] ?? '';
+  const title = cut(decoded(row['Title'] ?? ''), LIMITS.title);
+  const isBook = row['Content Type'] !== 'Podcast' && row['Ownership'] !== 'Revoked';
   if (!title || !isBook || !/^[0-9A-Z]{10}$/.test(asin)) return null;
   const minutes = Number(row['Length in Minutes']);
   return {
     asin,
     title,
     // A translator is not an Author.
-    authors: decoded(row.Authors ?? '')
+    authors: decoded(row['Authors'] ?? '')
       .split(',')
       .map((name) => cut(name.trim(), LIMITS.name))
       .filter((name) => name !== '' && name !== 'Not Available' && !name.endsWith(' - translator'))
       .slice(0, LIMITS.editionAuthors),
-    language: LANGUAGES[row.Language ?? ''],
+    language: LANGUAGES[row['Language'] ?? ''],
     duration_minutes: Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= LIMITS.minutes ? minutes : undefined,
-    series: seriesOf(decoded(row['Book Series Info'] ?? ''), decoded(row.Subtitle ?? ''), title),
+    series: seriesOf(decoded(row['Book Series Info'] ?? ''), decoded(row['Subtitle'] ?? ''), title),
     // What was not bought is likely a membership's: listed, but not taken unless ticked.
     isBought: row['Acquisition Method'] === 'Purchase',
     passes: passes(asin, row['Is Finished'] === 'Yes'),
