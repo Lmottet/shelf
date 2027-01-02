@@ -15,9 +15,8 @@ use crate::{error::ApiError, ids::LibraryItemId};
 /// lock was waited for.
 pub(crate) async fn on_item(db: &mut PgConnection, item: LibraryItemId) -> Result<bool, ApiError> {
     let open = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM loans
-                          WHERE (library_item_id = $1 OR borrower_item_id = $1)
-                            AND returned_on IS NULL) AS "open!""#,
+        r#"SELECT EXISTS (SELECT 1 FROM loan_sides
+                          WHERE item_id = $1 AND open) AS "open!""#,
         item.get(),
     )
     .fetch_one(db)
