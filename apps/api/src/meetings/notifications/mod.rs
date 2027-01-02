@@ -65,7 +65,7 @@ struct Scheduled {
     changed_place: bool,
     changed_link: bool,
     cancelled_at: Option<OffsetDateTime>,
-    club_id: Option<Uuid>,
+    club_id: Uuid,
 }
 
 /// One push: its claim's key, with the Meeting.
@@ -182,7 +182,7 @@ async fn read(
     let meetings = sqlx::query!(
         "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,
                 changed_start, changed_place, changed_link, cancelled_at, club_id
-         FROM meetings WHERE starts_at > $1 AND club_id IS NOT NULL ORDER BY starts_at, id",
+         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
         now,
     )
     .fetch_all(&state.db)

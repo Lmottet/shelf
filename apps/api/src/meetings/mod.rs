@@ -182,10 +182,10 @@ async fn lock_open(
     who: For,
 ) -> Result<Open, ApiError> {
     let row = sqlx::query!(
-        r#"SELECT club_id AS "club_id!", starts_at, ends_at, place, link, description,
+        r#"SELECT club_id, starts_at, ends_at, place, link, description,
                   cancelled_at, schedule_set_at, changed_at, changed_start, changed_place,
                   changed_link
-           FROM meetings WHERE id = $1 AND club_id IS NOT NULL FOR UPDATE"#,
+           FROM meetings WHERE id = $1 FOR UPDATE"#,
         id.get(),
     )
     .fetch_optional(&mut *db)
@@ -235,7 +235,7 @@ macro_rules! meeting_query {
         sqlx::query_as!(
             $crate::meetings::MeetingRow,
             $before
-                + r#" id, club_id AS "club_id!",
+                + r#" id, club_id,
                       (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS "club_name!",
                       starts_at, ends_at, place, link, description, cancelled_at "#
                 + $after,

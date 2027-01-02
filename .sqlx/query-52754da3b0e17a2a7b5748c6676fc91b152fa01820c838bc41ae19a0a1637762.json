@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT club_id AS \"club_id!\", starts_at, ends_at, place, link, description,\n                  cancelled_at, schedule_set_at, changed_at, changed_start, changed_place,\n                  changed_link\n           FROM meetings WHERE id = $1 AND club_id IS NOT NULL FOR UPDATE",
+  "query": "SELECT club_id, starts_at, ends_at, place, link, description,\n                  cancelled_at, schedule_set_at, changed_at, changed_start, changed_place,\n                  changed_link\n           FROM meetings WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "club_id!",
+        "name": "club_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -142,7 +142,7 @@
       ]
     },
     "nullable": [
-      true,
+      false,
       false,
       true,
       true,
@@ -156,5 +156,5 @@
       false
     ]
   },
-  "hash": "edcf8df33f441bbb75ad6cb7a79916d47ec525c9cbea81934018397b7020e7d1"
+  "hash": "52754da3b0e17a2a7b5748c6676fc91b152fa01820c838bc41ae19a0a1637762"
 }
