@@ -68,6 +68,26 @@ pub(crate) async fn own(
         .ok_or(ApiError::NotFound)
 }
 
+/// Holds the owner's item until the transaction ends, which every write of a
+/// Reading does before it touches one: a Reading says something about its
+/// item, and removing an item takes the item, then its Readings. Another
+/// User's item is the usual 404.
+pub(crate) async fn hold_item(
+    conn: &mut PgConnection,
+    owner: UserId,
+    item: LibraryItemId,
+) -> Result<(), ApiError> {
+    sqlx::query!(
+        "SELECT id FROM library_items WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE",
+        item.get(),
+        owner.get()
+    )
+    .fetch_optional(conn)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    Ok(())
+}
+
 /// The owner's Reading, locked until the caller's transaction ends: the writes
 /// under it take their turn, and a finish cannot slip in between the check and
 /// the write.
