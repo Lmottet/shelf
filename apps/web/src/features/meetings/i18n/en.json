@@ -21,6 +21,7 @@
   "byOrganiser": "(set by an organiser)",
   "club": {
     "name": "Name of the club",
+    "nameTooLong": "The name must be {{max}} characters or fewer.",
     "new": "New book club",
     "create": "Create",
     "yours": "Your clubs",

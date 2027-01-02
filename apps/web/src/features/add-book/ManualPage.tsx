@@ -19,7 +19,7 @@ import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
-import { AuthorsField } from '@/features/edition-fields/AuthorsField';
+import { AuthorsField, withAuthor } from '@/features/edition-fields/AuthorsField';
 import { FormatOptions } from '@/features/edition-fields/FormatOptions';
 import { AddButtons } from '@/features/library-item/AddButtons';
 import { useDebounced } from '@/hooks/use-debounced';
@@ -43,6 +43,16 @@ function Back({ ref, isShown, onBack }: Readonly<{ ref: Ref<HTMLButtonElement>; 
     <Button ref={ref} variant='ghost' onClick={onBack}>
       {t('manual.back')}
     </Button>
+  );
+}
+
+function AuthorCountRefusal({ isShown }: Readonly<{ isShown: boolean }>) {
+  const { t } = useTranslation('addBook');
+  if (!isShown) return null;
+  return (
+    <p role='alert' className='text-sm text-destructive'>
+      {t('manual.tooManyAuthors', { max: LIMITS.editionAuthors })}
+    </p>
   );
 }
 
@@ -100,8 +110,12 @@ export function ManualPage() {
     });
   };
 
+  // A name still in the field counts: it is sent with the others.
+  const hasTooManyAuthors = withAuthor(authors, author).length > LIMITS.editionAuthors;
+
   const save = (how: Ownership) =>
     form.handleSubmit((values) => {
+      if (hasTooManyAuthors) return;
       create.reset();
       find.reset();
       setTaken(null);
@@ -188,6 +202,7 @@ export function ManualPage() {
                   form.setValue('author', next, { shouldDirty: true });
                 }}
               />
+              <AuthorCountRefusal isShown={hasTooManyAuthors} />
               <Field control={control} name='format' label={t('manual.format')}>
                 {(field) => (
                   <NativeSelect {...field} value={field.value}>

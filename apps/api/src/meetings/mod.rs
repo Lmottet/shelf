@@ -1,5 +1,5 @@
-//! Meetings of the book club: every User reads them, Admins write them (in
-//! [`write`]). The server keeps instants only, never a time zone.
+//! Meetings of the Book clubs: a club's Users read them, its Organisers write
+//! them (in [`write`]). The server keeps instants only, never a time zone.
 
 pub(crate) mod answers;
 mod dates;

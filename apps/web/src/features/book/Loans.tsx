@@ -33,6 +33,8 @@ export interface LoanLine {
   id: string;
   way: 'lent' | 'borrowed';
   who: string;
+  /** The member the other side is, if it is one: a typed name may be the same as a member's. */
+  borrowerId: string | null;
   started_on?: string | null;
   returned_on?: string | null;
   /** Who it is with is yours to say: between two members, only the lender does. */
@@ -45,6 +47,7 @@ const ownLine = (loan: OwnLoan): LoanLine => ({
   id: loan.id,
   way: loan.direction === 'lent' ? 'lent' : 'borrowed',
   who: loan.borrower?.display_name ?? loan.name ?? '',
+  borrowerId: loan.borrower?.id ?? null,
   started_on: loan.started_on,
   returned_on: loan.returned_on,
   whoCanChange: loan.direction === 'lent' ? 'member-or-name' : 'name',
@@ -55,6 +58,7 @@ const theirLine = (loan: BorrowedLoan): LoanLine => ({
   id: loan.id,
   way: 'borrowed',
   who: loan.lender.display_name ?? '',
+  borrowerId: null,
   started_on: loan.started_on,
   returned_on: loan.returned_on,
   whoCanChange: null,
@@ -243,8 +247,10 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
     defaultValues: { since: loan.started_on ?? '', back: loan.returned_on ?? '', person: '', name: loan.who },
   });
   const person = useWatch({ control: form.control, name: 'person' });
-  const member = members.find((user) => user.display_name === loan.who)?.id;
-  const picked = person || (member ?? OTHER);
+  const picked = person || (loan.borrowerId ?? OTHER);
+  // The member it is with may not be among those to choose from, or not yet.
+  const isListed = members.some((user) => user.id === loan.borrowerId);
+  const unlisted = isListed ? null : loan.borrowerId;
   const isTyped = loan.whoCanChange === 'name' || (picked === OTHER && loan.whoCanChange === 'member-or-name');
   const { isDirty } = useFormState({ control: form.control });
   useDirty(isDirty);
@@ -268,6 +274,7 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
               <Field control={form.control} name='person' label={t('libraryItem:loan.borrower')} className='gap-1.5'>
                 {(input) => (
                   <NativeSelect {...input} value={picked}>
+                    {unlisted === null ? null : <NativeSelectOption value={unlisted}>{loan.who}</NativeSelectOption>}
                     {members.map((user) => (
                       <NativeSelectOption key={user.id} value={user.id}>
                         {user.display_name}
@@ -289,14 +296,25 @@ function LoanEdit({ loan, onClose }: Readonly<{ loan: LoanLine; onClose: () => v
                 {(input) => <Input autoComplete='off' maxLength={LIMITS.borrowerName} {...input} />}
               </Field>
             ) : null}
-            <Field control={form.control} name='since' label={t('libraryItem:loan.since')} rules={{ deps: 'back' }} className='gap-1.5'>
+            <Field
+              control={form.control}
+              name='since'
+              label={t('libraryItem:loan.since')}
+              rules={{ deps: 'back', validate: (since) => since <= today() || 'libraryItem:loan.future' }}
+              className='gap-1.5'
+            >
               {(input) => <Input type='date' max={today()} className='tabular' {...input} />}
             </Field>
             <Field
               control={form.control}
               name='back'
               label={t('returnedOn')}
-              rules={{ validate: (back, { since }) => !back || !since || back >= since || 'returnedBefore' }}
+              rules={{
+                validate: {
+                  order: (back, { since }) => !back || !since || back >= since || 'returnedBefore',
+                  past: (back) => back <= today() || 'libraryItem:loan.future',
+                },
+              }}
               className='gap-1.5'
             >
               {(input) => <Input type='date' max={today()} className='tabular' {...input} />}

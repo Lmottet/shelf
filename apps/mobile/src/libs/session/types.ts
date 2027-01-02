@@ -9,8 +9,11 @@ export interface SecureStore {
 export type GoogleSignInResult =
   | { type: 'success'; idToken: string }
   | { type: 'cancelled' }
-  /** `unavailable`: Google could not be reached (no Play services, no network); `failed`: anything else. */
-  | { type: 'error'; reason: 'unavailable' | 'failed' };
+  /**
+   * `unavailable`: Google could not be reached (no Play services, no network); `failed`: anything else,
+   * with its `cause` for the error report.
+   */
+  | { type: 'error'; reason: 'unavailable' | 'failed'; cause?: unknown };
 
 /** The native Google sign-in, behind a port so tests can script it. */
 export interface GoogleSignInPort {

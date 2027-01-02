@@ -123,11 +123,13 @@ describe('how API errors are grouped', () => {
   });
 
   it('leaves no id, year or slug of any path of the contract in the operation', async () => {
-    const samples: Record<string, string> = { slug: 'ursule-s-shelf', year: '2026' };
+    const samples: Record<string, string> = { slug: 'ursule-s-shelf', year: '2026', asin: 'B0ABCDEFGH' };
     for (const template of Object.keys(openapi.paths)) {
       const path = template.replaceAll(/\{(\w+)\}/g, (_, name: string) => samples[name] ?? '01936f7e-0000-7000-8000-000000000001');
       const { operation } = await errorOf(500, 'internal', 'GET', path);
-      const expected = template.replaceAll(/\{(\w+)\}/g, (whole, name: string) => (name === 'slug' || name === 'year' ? whole : '{id}'));
+      const expected = template.replaceAll(/\{(\w+)\}/g, (whole, name: string) =>
+        name === 'slug' || name === 'year' || name === 'asin' ? whole : '{id}',
+      );
       expect(operation).toBe(`GET ${expected}`);
     }
   });

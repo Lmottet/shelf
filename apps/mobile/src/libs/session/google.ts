@@ -4,7 +4,6 @@ import type { GoogleSignInPort, GoogleSignInResult } from './types';
 
 /** Google Play services' CommonStatusCodes, as the Android module reports them. */
 const NETWORK_ERROR = '7';
-const DEVELOPER_ERROR = '10';
 
 /**
  * The native Google account picker (the library's free "original" API). `webClientId` is the
@@ -20,7 +19,7 @@ export function createGoogleSignIn(webClientId: string): GoogleSignInPort {
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
         const response = await GoogleSignin.signIn();
         if (response.type === 'cancelled') return { type: 'cancelled' };
-        if (!response.data.idToken) return { type: 'error', reason: 'failed' };
+        if (!response.data.idToken) return { type: 'error', reason: 'failed', cause: new Error('Google sign-in gave no ID token') };
         return { type: 'success', idToken: response.data.idToken };
       } catch (error) {
         return failure(error);
@@ -33,7 +32,7 @@ export function createGoogleSignIn(webClientId: string): GoogleSignInPort {
 }
 
 function failure(error: unknown): GoogleSignInResult {
-  if (!isErrorWithCode(error)) return { type: 'error', reason: 'failed' };
+  if (!isErrorWithCode(error)) return { type: 'error', reason: 'failed', cause: error };
   switch (error.code) {
     case statusCodes.SIGN_IN_CANCELLED:
     case statusCodes.IN_PROGRESS:
@@ -41,11 +40,8 @@ function failure(error: unknown): GoogleSignInResult {
     case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
     case NETWORK_ERROR:
       return { type: 'error', reason: 'unavailable' };
-    case DEVELOPER_ERROR:
-      // The app's package and signing SHA-1 match no Android OAuth client: see infra/SETUP.md.
-      console.error('Google sign-in DEVELOPER_ERROR: no Android OAuth client matches this package and signing key.');
-      return { type: 'error', reason: 'failed' };
     default:
-      return { type: 'error', reason: 'failed' };
+      // DEVELOPER_ERROR (10) among them: the package and signing SHA-1 match no Android OAuth client (infra/SETUP.md).
+      return { type: 'error', reason: 'failed', cause: error };
   }
 }

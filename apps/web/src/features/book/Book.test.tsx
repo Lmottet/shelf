@@ -22,6 +22,7 @@ import {
   getListProgressEntriesUrl,
   getListReadingsUrl,
   getListTagsUrl,
+  getListUserNamesUrl,
   getRemoveEditionSeriesUrl,
   getRemoveLibraryItemUrl,
   getSetEditionSeriesUrl,
@@ -33,6 +34,7 @@ import {
   type NewQuote,
   type NewReading,
   type OwnLibraryItem,
+  type OwnLoan,
   type Quote,
   type UpdateItem,
   type UpdateReading,
@@ -691,6 +693,59 @@ describe('What a book page does with what was typed', () => {
     await user.type(since, '2026-01-05');
 
     await expectAsked(router);
+  });
+
+  it('keeps a typed name as typed, even when a member has the same one', async () => {
+    const item = anItem('Kindred');
+    const loan: OwnLoan = {
+      id: 'loan-1',
+      library_item_id: item.id,
+      edition: item.edition,
+      direction: 'lent',
+      name: 'Grace',
+      created_at: item.created_at,
+    };
+    fakeLibrary(item);
+    reads(item);
+    server.use(
+      get(getListItemLoansUrl(item.id), () => HttpResponse.json([loan])),
+      get(getListUserNamesUrl(), () => HttpResponse.json([{ id: 'u-2', display_name: 'Grace' }])),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: /^Actions: .*Grace/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await screen.findByRole('option', { name: 'Grace' });
+
+    expect(screen.getByRole('textbox', { name: 'Their name' })).toHaveValue('Grace');
+  });
+
+  it('refuses a return after today', async () => {
+    const item = anItem('Kindred');
+    const loan: OwnLoan = {
+      id: 'loan-1',
+      library_item_id: item.id,
+      edition: item.edition,
+      direction: 'lent',
+      name: 'Lou',
+      created_at: item.created_at,
+    };
+    fakeLibrary(item);
+    reads(item);
+    server.use(
+      get(getListItemLoansUrl(item.id), () => HttpResponse.json([loan])),
+      get(getListUserNamesUrl(), () => HttpResponse.json([])),
+    );
+    const { user } = open(item);
+
+    await user.click(await screen.findByRole('button', { name: /^Actions: .*Lou/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await user.type(screen.getByLabelText('Returned on'), '2999-01-01');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expectRefused('Returned on', 'Not after today.');
+    });
   });
 
   it('refuses 90 minutes in an entry of the progress history', async () => {

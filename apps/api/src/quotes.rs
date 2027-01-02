@@ -2,7 +2,7 @@
 //! ownership. A Quote is kept when the ownership changes and goes with the
 //! item.
 //!
-//! A Quote is visible with the Library, comment included (ADR 0014): a viewer
+//! A Quote is visible with the Library, comment included (ADR 0019): a viewer
 //! gets the same [`Quote`] as the owner. Every write names the owner in its
 //! query, so another User's item or Quote gives the same 404 as a missing one.
 

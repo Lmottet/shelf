@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { BlogReference, EditionCard } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
+import { positionWords } from '@/domain/series/position';
 import { useLanguage } from '@/libs/i18n';
 import { formatDay, formatList } from '@/utils/format';
 
@@ -12,9 +13,9 @@ function Book({ edition }: Readonly<{ edition: EditionCard }>) {
   const { t } = useTranslation('postView');
   const language = useLanguage();
   const authors = edition.authors.map((author) => author.name);
-  const series = edition.series.map(({ name, label, position }) => {
-    const at = label ?? position;
-    return at == null ? name : `${name}, ${at.toLocaleString(language)}`;
+  const series = edition.series.map((entry) => {
+    const position = positionWords(entry, language);
+    return position === '' ? entry.name : `${entry.name}, ${position}`;
   });
   return (
     <li className='flex min-w-0 gap-4 py-4'>

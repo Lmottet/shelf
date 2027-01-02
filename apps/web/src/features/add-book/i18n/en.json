@@ -47,6 +47,8 @@
     "noLanguage": "Not said",
     "cover": "Cover image address",
     "coverInvalid": "An address starting with https://",
+    "coverTooLong": "That address is too long.",
+    "tooManyAuthors": "At most {{max}} authors.",
     "taken": "Hexbound already has a book with this ISBN.",
     "back": "Back to the form",
     "hoursRange": "A whole number from 0 to {{max}}.",

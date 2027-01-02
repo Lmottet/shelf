@@ -281,7 +281,7 @@ pub(crate) async fn get_own(
 
 /// Get the Streak and Badges of a Library.
 ///
-/// Open to every User.
+/// Open to the owner and their Circle.
 #[utoipa::path(
     get,
     operation_id = "get_library_badges",

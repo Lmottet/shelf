@@ -10,10 +10,11 @@ import {
   getListInvitableUsersUrl,
   getListMeetingsUrl,
   getListOwnClubInvitationsUrl,
+  getRenameBookClubUrl,
 } from '@shelf/contract';
 import type { BookClub } from '@shelf/contract/model';
 
-import { aMe, apiUrl, meHandler } from '@/test/api';
+import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { aClubSummary } from '@/test/clubs';
 import { itemsHandler } from '@/test/library';
 import { renderApp } from '@/test/render-app';
@@ -27,6 +28,7 @@ const listOwnClubInvitationsAt = apiUrl(getListOwnClubInvitationsUrl());
 const acceptClubInvitationAt = apiUrl(getAcceptClubInvitationUrl('c2'));
 const listInvitableUsersAt = apiUrl(getListInvitableUsersUrl('c1'));
 const inviteToBookClubAt = apiUrl(getInviteToBookClubUrl('c1'));
+const renameBookClubAt = apiUrl(getRenameBookClubUrl('c1'));
 const listBookClubsAt = apiUrl(getListBookClubsUrl());
 
 const NOTHING = { remove: false, appoint: false, demote: false };
@@ -138,6 +140,23 @@ describe('the page of a Book club', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ user_id: 'alan' }]);
     });
+  });
+});
+
+describe('naming a Book club', () => {
+  it('forgets a refusal once the dialog is closed', async () => {
+    servesClub(aClub({ can_manage: true }));
+    const refusal = aProblem(403, 'forbidden');
+    server.use(http.patch(renameBookClubAt, () => problemResponse(refusal)));
+    const { user } = renderApp('/clubs/c1', en);
+
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
