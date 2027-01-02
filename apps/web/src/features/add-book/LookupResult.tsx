@@ -76,7 +76,7 @@ export function LookupResult({ isbn, onAdded }: Readonly<{ isbn: string; onAdded
       <Choices
         editionId={edition?.id}
         title={shown.title}
-        isLendable={shown.format !== 'audio'}
+        format={shown.format}
         isBusy={book.isBusy || confirm.isPending}
         error={latestPress(confirm, book).error}
         onPick={pick}

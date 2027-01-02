@@ -5,6 +5,7 @@ import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
 import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Loading } from '@/components/feedback/Loading';
 import { useOwnItems } from '@/domain/library-item/queries';
+import { isAtHome } from '@/domain/library-item/rules';
 import { isLenderUnknown } from '@/domain/library-item/take';
 import { AddButtons } from '@/features/library-item/AddButtons';
 import { useHeard } from '@/features/library-item/heard';
@@ -27,13 +28,13 @@ function Copy({ item, isAsking, onAsk }: Readonly<{ item: OwnLibraryItem } & Ask
   const { t } = useTranslation('libraryItem');
   const isHeard = useHeard();
   // Nothing to say of a book you own and have at home: lending it is in "Actions".
-  const isAtHome = item.ownership === 'owned' && !item.lent;
+  const isHome = isAtHome(item);
   return (
     <div className='flex flex-col gap-5'>
       <div className='flex flex-col gap-3'>
         {item.reading_status === 'not_started' && isHeard(item.edition) ? <p className='text-sm'>{t('entry.heard')}</p> : null}
         <Status item={item} />
-        {isAtHome ? null : <Ownership item={item} isAsking={isAsking} onAsk={onAsk} />}
+        {isHome ? null : <Ownership item={item} isAsking={isAsking} onAsk={onAsk} />}
       </div>
       <div className='flex flex-wrap items-center gap-x-2 gap-y-4 [&:not(:has(>button))>hr]:hidden'>
         <Tags item={item} />
@@ -66,7 +67,7 @@ export function YourCopy({ edition, isAsking, onAsk }: Readonly<{ edition: Editi
         <AddButtons
           title={edition.title}
           isBusy={take.isBusy}
-          isLendable={edition.format !== 'audio'}
+          format={edition.format}
           onPick={(how) => {
             take.add(edition, how);
           }}

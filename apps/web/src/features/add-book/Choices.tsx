@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 
 import { useTranslation } from 'react-i18next';
 
-import type { Ownership } from '@shelf/contract/model';
+import type { Edition, Ownership } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -19,14 +19,14 @@ interface ChoicesProps {
   editionId?: string;
   title: string;
   isBusy: boolean;
-  isLendable: boolean;
+  format: Edition['format'];
   error: unknown;
   onPick: (how: Ownership) => void;
   onOwnIt: (itemId: string) => void;
 }
 
 /** What can be done with the book shown, after saying whether you have it already. */
-export function Choices({ editionId, title, isBusy, isLendable, error, onPick, onOwnIt }: Readonly<ChoicesProps>) {
+export function Choices({ editionId, title, isBusy, format, error, onPick, onOwnIt }: Readonly<ChoicesProps>) {
   const { t } = useTranslation(['addBook', 'libraryItem', 'errors']);
   const items = useOwnItems();
   const lead = useIntent();
@@ -41,7 +41,7 @@ export function Choices({ editionId, title, isBusy, isLendable, error, onPick, o
   if (!held) {
     return (
       <>
-        <AddButtons title={title} isBusy={isBusy} onPick={onPick} lead={lead} isLendable={isLendable} />
+        <AddButtons title={title} isBusy={isBusy} onPick={onPick} lead={lead} format={format} />
         {failure}
       </>
     );

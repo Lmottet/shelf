@@ -18,6 +18,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { today } from '@/domain/library-item/item';
 import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
+import { isAtHome, isLendable } from '@/domain/library-item/rules';
 import { isLenderUnknown, useBorrowPress } from '@/domain/library-item/take';
 import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
@@ -188,7 +189,7 @@ export function Ownership({ item, isAsking, onAsk }: Readonly<OwnershipProps>) {
         isBusy={isBusy}
         isAsking={isFromAsked}
         hasLoan={loans.lines.length > 0}
-        isLendable={item.edition.format !== 'audio'}
+        isLendable={isLendable(item.edition.format)}
         onReturn={(loanId) => {
           giveBack.mutate(loanId);
         }}
@@ -317,8 +318,7 @@ export function LoanHistory({ item }: Readonly<{ item: OwnLibraryItem }>) {
   const remove = useDeleteLoan();
   const { editing, open, close, opener } = useEditing();
   // The block above says when they cannot be read: there is none for a book of yours at home.
-  const isAtHome = item.ownership === 'owned' && !item.lent;
-  if (!lines && error && isAtHome) return <LoadFailure error={error} onRetry={retry} />;
+  if (!lines && error && isAtHome(item)) return <LoadFailure error={error} onRetry={retry} />;
   if (!lines?.length) return null;
 
   return (

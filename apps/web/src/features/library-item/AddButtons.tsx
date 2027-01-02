@@ -3,9 +3,10 @@ import { useId } from 'react';
 import { BookCheck, Bookmark, Handshake } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Ownership } from '@shelf/contract/model';
+import type { Edition, Ownership } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
+import { waysToHave } from '@/domain/library-item/rules';
 
 const icons = { owned: BookCheck, wishlist: Bookmark, borrowed: Handshake } as const;
 
@@ -17,7 +18,7 @@ export function AddButtons({
   isFirstSubmit = false,
   lead = 'owned',
   isAtStart = false,
-  isLendable,
+  format,
 }: Readonly<{
   title: string;
   isBusy: boolean;
@@ -26,13 +27,13 @@ export function AddButtons({
   lead?: Ownership;
   /** In a card, whose lines all start at its edge; else centred on a phone. */
   isAtStart?: boolean;
-  /** An audiobook is not handed over: it is not offered as borrowed. */
-  isLendable: boolean;
+  /** The book's: it says which of the three are offered. */
+  format: Edition['format'];
 }>) {
   const { t } = useTranslation('libraryItem');
   const id = useId();
   const isNamed = title !== '';
-  const offered = isLendable ? (['owned', 'wishlist', 'borrowed'] as const) : (['owned', 'wishlist'] as const);
+  const offered = waysToHave(format);
   const first = offered.find((how) => how === lead) ?? 'owned';
   return (
     <div className={`flex flex-col gap-1.5 sm:items-start ${isAtStart ? 'items-start' : 'items-center'}`}>

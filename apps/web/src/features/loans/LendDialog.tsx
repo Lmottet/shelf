@@ -11,6 +11,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { Input } from '@/components/ui/input';
 import { authorNames } from '@/domain/edition/author-names';
 import { useOwnItems } from '@/domain/library-item/queries';
+import { canBeLent } from '@/domain/library-item/rules';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
 import { useLanguage } from '@/libs/i18n';
 import { hasWords } from '@/utils/match-words';
@@ -84,9 +85,7 @@ function LendSteps({ onDone }: Readonly<{ onDone: () => void }>) {
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   const content = (held: NonNullable<typeof items.data>) => {
-    const books = held
-      .filter((item) => item.ownership === 'owned' && !item.lent && item.edition.format !== 'audio')
-      .toSorted((a, b) => a.edition.title.localeCompare(b.edition.title, language));
+    const books = held.filter((item) => canBeLent(item)).toSorted((a, b) => a.edition.title.localeCompare(b.edition.title, language));
     const picked = books.find((item) => item.id === pickedId);
 
     if (!picked) {
