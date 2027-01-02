@@ -638,3 +638,58 @@ async fn a_start_date_in_the_future_keeps_no_timer_from_stopping(pool: PgPool) {
     let days: Vec<_> = list.as_array().unwrap().iter().map(|e| &e["on"]).collect();
     assert_eq!(days, ["2026-02-10", "2026-02-10"], "{list}");
 }
+
+/// The database holds what the API checks, whoever writes.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn the_database_refuses_an_overlapping_or_borrowed_sitting(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    for email in ["ann@example.com", "bob@example.com"] {
+        sqlx::query(
+            "WITH e AS (
+                 INSERT INTO editions (id, title, format, source, created_at)
+                 VALUES (gen_random_uuid(), 'Book', 'physical', 'manual', now())
+                 RETURNING id
+             ), i AS (
+                 INSERT INTO library_items
+                     (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+                 SELECT gen_random_uuid(), l.id, l.user_id, e.id, 'owned', now(), now()
+                 FROM libraries l JOIN users w ON w.id = l.user_id, e
+                 WHERE w.email = $1
+                 RETURNING id
+             )
+             INSERT INTO readings (id, library_item_id, created_at, updated_at)
+             SELECT gen_random_uuid(), i.id, now(), now() FROM i",
+        )
+        .bind(email)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let sit = async |whose: &str, reading_of: &str| {
+        sqlx::query(
+            "INSERT INTO sittings (id, user_id, reading_id, started_at, ended_at,
+                                   created_at, updated_at)
+             SELECT gen_random_uuid(), w.id, r.id, '2026-01-05T10:00Z',
+                    '2026-01-05T11:00Z', now(), now()
+             FROM users w, readings r JOIN users o ON o.id = r.user_id
+             WHERE w.email = $1 AND o.email = $2",
+        )
+        .bind(whose)
+        .bind(reading_of)
+        .execute(&pool)
+        .await
+        .map(|done| done.rows_affected())
+        .map_err(|e| {
+            e.as_database_error()
+                .and_then(|e| e.constraint())
+                .map(str::to_string)
+        })
+    };
+    drop(u);
+
+    let borrowed = sit("ann@example.com", "bob@example.com").await;
+    assert_eq!(borrowed, Err(Some("sittings_owner".to_string())));
+    assert_eq!(sit("ann@example.com", "ann@example.com").await, Ok(1));
+    let again = sit("ann@example.com", "ann@example.com").await;
+    assert_eq!(again, Err(Some("sittings_no_overlap".to_string())));
+}

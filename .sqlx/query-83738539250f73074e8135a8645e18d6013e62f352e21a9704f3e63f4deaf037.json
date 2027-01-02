@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE progress_entries p SET\n             position = COALESCE($4, p.position),\n             logged_on = $5,\n             updated_at = $6\n         FROM readings r\n         JOIN library_items i ON i.id = r.library_item_id\n         WHERE p.id = $1 AND p.reading_id = $2\n           AND r.id = p.reading_id AND i.user_id = $3\n         RETURNING p.id, p.unit AS \"unit: ProgressUnit\", p.position,\n                      p.logged_on AS \"logged_on: Day\", p.created_at ",
+  "query": "UPDATE progress_entries p SET\n             position = COALESCE($4, p.position),\n             logged_on = $5,\n             updated_at = $6\n         FROM readings r\n         WHERE p.id = $1 AND p.reading_id = $2\n           AND r.id = p.reading_id AND r.user_id = $3\n         RETURNING p.id, p.unit AS \"unit: ProgressUnit\", p.position,\n                      p.logged_on AS \"logged_on: Day\", p.created_at ",
   "describe": {
     "columns": [
       {
@@ -77,5 +77,5 @@
       false
     ]
   },
-  "hash": "483ff7344920cb8ea41b2a70a347729191c01e05a04fe83ad46e728417ba8c85"
+  "hash": "83738539250f73074e8135a8645e18d6013e62f352e21a9704f3e63f4deaf037"
 }
