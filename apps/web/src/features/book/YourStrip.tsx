@@ -67,6 +67,7 @@ function Missing({ edition, headingId, onAsk }: Readonly<{ edition: Edition; hea
         isAtStart
         title={edition.title}
         isBusy={take.isBusy}
+        isLendable={edition.format !== 'audio'}
         onPick={(how) => {
           take.add(edition, how);
         }}

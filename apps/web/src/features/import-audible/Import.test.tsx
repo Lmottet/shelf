@@ -216,6 +216,108 @@ describe('importing what Hexbound or your Library already has', () => {
   });
 });
 
+/** An export with the first book listened through twice. */
+async function uploadTwiceHeard(user: ReturnType<typeof renderApp>['user']) {
+  const twice = [...HISTORY, listened('B000000001', '2026-02-01', 0, 100)];
+  const zip = await aZip({ 'x/Library.csv': aLibraryCsv(BOOKS), 'x/Listening History.csv': aHistoryCsv(twice) });
+  await user.upload(await screen.findByLabelText('Your Audible file'), new File([zip], 'Audible.zip'));
+  await checked();
+}
+
+/** Owned and finished once, on the day of the first listen. */
+function readOnce(item: ReturnType<typeof anItem>) {
+  server.use(
+    http.get(urlListReadings, () =>
+      HttpResponse.json([{ id: 'r', library_item_id: item.id, created_at: item.created_at, started_on: '2025-01-05', finished_on: '2025-01-05' }]),
+    ),
+  );
+}
+
+describe('the dates of a book you have already read', () => {
+  const dropDates = { name: 'Remove the dates of The Salt Lantern' };
+
+  it('cannot be taken off, as a listen with none could not be told from the one recorded', async () => {
+    const { item } = emptyCatalogue();
+    fakeLibrary({ ...item, reading_status: 'finished' });
+    readOnce(item);
+    server.use(http.get(urlByAsin, () => HttpResponse.json(item.edition)));
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+
+    await uploadTwiceHeard(user);
+
+    expect(screen.getByRole('checkbox', { name: 'The Salt Lantern' })).toBeChecked();
+    expect(screen.queryByRole('button', dropDates)).not.toBeInTheDocument();
+  });
+
+  it('come back when the recording suggested is accepted again', async () => {
+    const { item, sent } = emptyCatalogue();
+    const { edition } = aSuggestion();
+    const held = { ...item, edition, reading_status: 'finished' as const };
+    fakeLibrary(held);
+    readOnce(held);
+    lookalike(held);
+    server.use(http.put(urlPutByAsin, () => HttpResponse.json(edition)));
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+    await uploadTwiceHeard(user);
+    const same = screen.getByRole('checkbox', { name: /^Same recording as/ });
+
+    await user.click(same);
+    await user.click(screen.getByRole('button', dropDates));
+    await user.click(same);
+    expect(screen.queryByText('Finished, date unknown')).not.toBeInTheDocument();
+    await user.click(add());
+
+    // Its cover search is let finish, so that no request of it reaches the next test.
+    expect(await screen.findByText('Found 1 cover.')).toBeVisible();
+    expect(await screen.findByText('Marked 1 book you already had as read.')).toBeVisible();
+    expect(sent).toEqual([{ started_on: '2026-02-01', finished_on: '2026-02-01', outcome: 'finished' }]);
+  });
+});
+
+describe('a search for covers that is still running', () => {
+  it('takes in the covers of the books added meanwhile, one at a time', async () => {
+    const { item } = emptyCatalogue();
+    const edition = { ...item.edition, from_audible: true };
+    const other = { ...anItem('Borrowed Time', { format: 'audio' }).edition, from_audible: true };
+    fakeLibrary({ ...item, edition, reading_status: 'finished' });
+    const searched: unknown[] = [];
+    let running = 0;
+    let most = 0;
+    const held = Promise.withResolvers<undefined>();
+    server.use(
+      http.get(urlByAsin, ({ params }) =>
+        params['asin'] === 'B000000001' ? HttpResponse.json(edition) : problemResponse(aProblem(404, 'not_found')),
+      ),
+      http.put(urlPutByAsin, () => HttpResponse.json(other, { status: 201 })),
+      http.post(urlFindCover, async ({ params }) => {
+        searched.push(params['id']);
+        running += 1;
+        most = Math.max(most, running);
+        await held.promise;
+        running -= 1;
+        return HttpResponse.json({ ...edition, cover_url: 'https://covers.example/1.jpg' });
+      }),
+    );
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+    await upload(user);
+    await user.click(screen.getByRole('button', { name: 'Look for 1 missing cover' }));
+    await waitFor(() => {
+      expect(searched).toEqual([edition.id]);
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Borrowed Time' }));
+    await user.click(add());
+    await screen.findByText('1 book added to your library.');
+    // The search for the book just added waits its turn.
+    expect(await screen.findByText(/of 2/)).toBeVisible();
+    held.resolve(undefined);
+
+    expect(await screen.findByText('Found 2 covers.')).toBeVisible();
+    expect(searched).toEqual([edition.id, other.id]);
+    expect(most).toBe(1);
+  });
+});
+
 describe('looking over a long export', () => {
   it.each([
     ['of the very same length', 600, true],

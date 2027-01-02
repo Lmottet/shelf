@@ -17,7 +17,7 @@ export function AddButtons({
   isFirstSubmit = false,
   lead = 'owned',
   isAtStart = false,
-  isLendable = true,
+  isLendable,
 }: Readonly<{
   title: string;
   isBusy: boolean;
@@ -27,7 +27,7 @@ export function AddButtons({
   /** In a card, whose lines all start at its edge; else centred on a phone. */
   isAtStart?: boolean;
   /** An audiobook is not handed over: it is not offered as borrowed. */
-  isLendable?: boolean;
+  isLendable: boolean;
 }>) {
   const { t } = useTranslation('libraryItem');
   const id = useId();
