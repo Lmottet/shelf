@@ -12,7 +12,6 @@ use crate::{
 use super::{Counterparty, LoanDirection, check_direction, check_return, check_start};
 
 /// What a Loan holds that a change to it depends on, and that a change writes.
-#[derive(Debug, Clone)]
 pub(super) struct Stored {
     pub(super) direction: LoanDirection,
     pub(super) borrower_id: Option<UserId>,
