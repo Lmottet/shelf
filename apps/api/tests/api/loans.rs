@@ -1479,3 +1479,64 @@ async fn each_side_manages_a_loan_the_other_recorded(pool: PgPool) {
     assert_eq!(delete(&u, borrower, &loan).await.0, 204);
     assert_eq!(own_loans(&u, &u.ann).await, json!([]));
 }
+
+/// Whoever writes, as the previous release does with plain SQL.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_item_is_in_one_open_loan_whichever_side_it_is_on(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    // Ann owns two books; Bob has borrowed one.
+    for (email, ownership) in [
+        ("ann@example.com", "owned"),
+        ("ann@example.com", "owned"),
+        ("bob@example.com", "borrowed"),
+    ] {
+        sqlx::query(
+            "WITH e AS (
+                 INSERT INTO editions (id, title, format, source, created_at)
+                 VALUES (gen_random_uuid(), 'Book', 'physical', 'manual', now())
+                 RETURNING id
+             )
+             INSERT INTO library_items
+                 (id, library_id, user_id, edition_id, ownership, created_at, updated_at)
+             SELECT gen_random_uuid(), l.id, l.user_id, e.id, $2, clock_timestamp(), now()
+             FROM libraries l JOIN users w ON w.id = l.user_id, e
+             WHERE w.email = $1",
+        )
+        .bind(email)
+        .bind(ownership)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    drop(u);
+    let lend = async |which: i64| {
+        sqlx::query(
+            "INSERT INTO loans (id, library_item_id, user_id, direction, borrower_id,
+                                borrower_item_id, created_at, updated_at)
+             SELECT gen_random_uuid(), mine.id, mine.user_id, 'lent', theirs.user_id,
+                    theirs.id, now(), now()
+             FROM (SELECT * FROM library_items WHERE ownership = 'owned'
+                   ORDER BY created_at OFFSET $1 LIMIT 1) mine,
+                  library_items theirs
+             WHERE theirs.ownership = 'borrowed'",
+        )
+        .bind(which)
+        .execute(&pool)
+        .await
+        .map(|done| done.rows_affected())
+        .map_err(|e| {
+            e.as_database_error()
+                .and_then(|e| e.constraint())
+                .map(str::to_string)
+        })
+    };
+
+    assert_eq!(lend(0).await, Ok(1));
+    assert_eq!(lend(1).await, Err(Some("loan_sides_one_open".to_string())));
+
+    sqlx::query("UPDATE loans SET returned_on = current_date")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(lend(1).await, Ok(1));
+}

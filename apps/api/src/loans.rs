@@ -37,7 +37,7 @@ use crate::{
     auth::AuthUser,
     day::Day,
     editions::{self, Edition},
-    error::{ApiError, Problem, on_constraint},
+    error::{ApiError, Problem, on_constraints},
     extract::{Json, Patch, Path},
     ids::{EditionId, LibraryId, LibraryItemId, LoanId, UserId},
     items::{self, OwnLibraryItem, Ownership, lock_own_item, require_item_in, require_own_item},
@@ -477,9 +477,13 @@ fn check_start(started: Option<Day>, today: Day) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// The refusal when a second Loan would be open on an item.
+/// The refusal when a second Loan would be open on an item, whichever side of it
+/// the item is on.
 fn one_open(e: sqlx::Error) -> ApiError {
-    on_constraint("loans_one_open", ApiError::LOAN_OPEN)(e)
+    on_constraints(
+        ["loans_one_open", "loan_sides_one_open"],
+        ApiError::LOAN_OPEN,
+    )(e)
 }
 
 #[derive(Deserialize, ToSchema)]
