@@ -191,10 +191,11 @@ impl Expo {
                     continue;
                 }
             };
-            if let Some(answer) = answer::<Receipts>(res).await {
-                receipts.extend(answer.data.into_iter().map(|(id, v)| (id, v.result())));
-            } else {
-                tracing::warn!("Expo receipts unreadable");
+            match answer::<Receipts>(res).await {
+                Ok(answer) => {
+                    receipts.extend(answer.data.into_iter().map(|(id, v)| (id, v.result())));
+                }
+                Err(error) => tracing::warn!(%error, "Expo receipts unreadable"),
             }
         }
         receipts
@@ -244,11 +245,13 @@ impl Expo {
     }
 }
 
-/// What Expo answered, if it could be read whole and parsed. Neither failure
-/// is quoted: an answer may name a phone's token.
-async fn answer<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Option<T> {
-    let body = remote::read(res, remote::ANSWER_BYTES).await.ok()?;
-    serde_json::from_slice(&body).ok()
+/// What Expo answered, or why it could not be read, safe to log. The parser's
+/// error is not quoted: an answer may name a phone's token.
+async fn answer<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Result<T, String> {
+    let body = remote::read(res, remote::ANSWER_BYTES)
+        .await
+        .map_err(|why| why.to_string())?;
+    serde_json::from_slice(&body).map_err(|_| "not the JSON expected".into())
 }
 
 /// What is said of `sent` messages Expo may or may not have taken.
@@ -261,13 +264,13 @@ fn unknown(sent: usize) -> Vec<Outcome> {
 /// unknown.
 async fn outcomes(res: reqwest::Response, sent: usize) -> Vec<Outcome> {
     let tickets = match answer::<Tickets>(res).await {
-        Some(answer) if answer.data.len() == sent => answer.data,
-        Some(_) => {
+        Ok(answer) if answer.data.len() == sent => answer.data,
+        Ok(_) => {
             tracing::warn!("Expo answered with the wrong number of tickets");
             return unknown(sent);
         }
-        None => {
-            tracing::warn!("Expo answer unreadable");
+        Err(error) => {
+            tracing::warn!(%error, "Expo answer unreadable");
             return unknown(sent);
         }
     };
