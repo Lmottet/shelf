@@ -54,6 +54,22 @@ pub(crate) struct ClubPerson {
     organiser: bool,
     /// Whether they may be made an Organiser of it.
     allowed_to_organise: bool,
+    /// Whether they are its only Organiser, who can neither leave it nor stop
+    /// organising it. An Admin can still make them.
+    last_organiser: bool,
+    you_may: YouMay,
+}
+
+/// What you may do to one User of a Book club. Leaving it yourself is not
+/// removing: anyone in it may, but for its last Organiser.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct YouMay {
+    /// Take them out of it.
+    remove: bool,
+    /// Make them one of its Organisers.
+    appoint: bool,
+    /// Stop them organising it.
+    demote: bool,
 }
 
 /// A Club invitation nobody has answered yet.
@@ -128,6 +144,7 @@ pub(crate) async fn standing(
 /// What a caller may do to a club they can see.
 #[derive(Clone, Copy)]
 pub(crate) struct Caller {
+    pub(crate) id: UserId,
     pub(crate) joined: bool,
     pub(crate) organiser: bool,
     pub(crate) admin: bool,
@@ -176,6 +193,7 @@ async fn caller(
         return Err(ApiError::NotFound);
     }
     Ok(Caller {
+        id: user.id,
         joined,
         organiser,
         admin,
@@ -202,17 +220,29 @@ pub(crate) async fn detail(
         club.get(),
     )
     .fetch_all(&mut *db)
-    .await?
-    .into_iter()
-    .map(|r| ClubPerson {
-        user: ClubUser {
-            id: r.id,
-            display_name: r.display_name,
-        },
-        organiser: r.organiser,
-        allowed_to_organise: r.allowed,
-    })
-    .collect();
+    .await?;
+    let organisers = people.iter().filter(|p| p.organiser).count();
+    let people = people
+        .into_iter()
+        .map(|r| {
+            let (id, organiser) = (UserId::from(r.id), r.organiser);
+            let other = id != caller.id;
+            ClubPerson {
+                user: ClubUser {
+                    id: r.id,
+                    display_name: r.display_name,
+                },
+                organiser,
+                allowed_to_organise: r.allowed,
+                last_organiser: organiser && organisers == 1,
+                you_may: YouMay {
+                    remove: other && people::may_remove(caller, organiser).is_ok(),
+                    appoint: !organiser && r.allowed && caller.can_manage(),
+                    demote: organiser && people::may_demote(caller, id).is_ok(),
+                },
+            }
+        })
+        .collect();
     let invitations = if caller.can_manage() {
         sqlx::query!(
             r#"SELECT u.id, u.display_name::text AS display_name, i.invited_at

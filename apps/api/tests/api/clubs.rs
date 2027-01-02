@@ -290,3 +290,25 @@ async fn an_admin_outside_a_club_manages_it_without_getting_in(pool: PgPool) {
     );
     ok(&u, 204, "DELETE", &path, &u.admin, None).await;
 }
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_club_says_what_you_may_do_to_each_person_in_it(pool: PgPool) {
+    let u = strangers(pool).await;
+    let club = club(&u).await;
+    join(&u, &club, &u.ann).await;
+    let path = format!("/book-clubs/{club}");
+    let (admin, ann) = (me(&u, &u.admin).await, me(&u, &u.ann).await);
+    let of = async |bearer: &str, id: &str| {
+        let seen = ok(&u, 200, "GET", &path, bearer, None).await;
+        let people = seen["people"].as_array().unwrap();
+        let person = people.iter().find(|p| p["user"]["id"] == id).unwrap();
+        (person["last_organiser"].clone(), person["you_may"].clone())
+    };
+    let may = |remove, demote| json!({ "remove": remove, "appoint": false, "demote": demote });
+
+    // The Admin made the club, so is its only Organiser.
+    assert_eq!(of(&u.admin, &admin).await, (true.into(), may(false, true)));
+    assert_eq!(of(&u.admin, &ann).await, (false.into(), may(true, false)));
+    assert_eq!(of(&u.ann, &admin).await, (true.into(), may(false, false)));
+    assert_eq!(of(&u.ann, &ann).await, (false.into(), may(false, false)));
+}

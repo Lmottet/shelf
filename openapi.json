@@ -21663,18 +21663,27 @@
         "required": [
           "user",
           "organiser",
-          "allowed_to_organise"
+          "allowed_to_organise",
+          "last_organiser",
+          "you_may"
         ],
         "properties": {
           "allowed_to_organise": {
             "type": "boolean",
             "description": "Whether they may be made an Organiser of it."
           },
+          "last_organiser": {
+            "type": "boolean",
+            "description": "Whether they are its only Organiser, who can neither leave it nor stop\norganising it. An Admin can still make them."
+          },
           "organiser": {
             "type": "boolean"
           },
           "user": {
             "$ref": "#/components/schemas/ClubUser"
+          },
+          "you_may": {
+            "$ref": "#/components/schemas/YouMay"
           }
         }
       },
@@ -25864,6 +25873,29 @@
           },
           "unit": {
             "$ref": "#/components/schemas/GoalUnit"
+          }
+        }
+      },
+      "YouMay": {
+        "type": "object",
+        "description": "What you may do to one User of a Book club. Leaving it yourself is not\nremoving: anyone in it may, but for its last Organiser.",
+        "required": [
+          "remove",
+          "appoint",
+          "demote"
+        ],
+        "properties": {
+          "appoint": {
+            "type": "boolean",
+            "description": "Make them one of its Organisers."
+          },
+          "demote": {
+            "type": "boolean",
+            "description": "Stop them organising it."
+          },
+          "remove": {
+            "type": "boolean",
+            "description": "Take them out of it."
           }
         }
       }

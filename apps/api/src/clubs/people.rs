@@ -68,8 +68,17 @@ async fn take_out(
 }
 
 /// May `caller` remove `other`, who is not themselves?
-fn may_remove(caller: Caller, other_organises: bool) -> Result<(), ApiError> {
+pub(super) fn may_remove(caller: Caller, other_organises: bool) -> Result<(), ApiError> {
     if caller.admin || (caller.organiser && !other_organises) {
+        Ok(())
+    } else {
+        Err(ApiError::Forbidden)
+    }
+}
+
+/// May `caller` stop `other` organising? Their own, or anyone's for an Admin.
+pub(super) fn may_demote(caller: Caller, other: UserId) -> Result<(), ApiError> {
+    if caller.admin || other == caller.id {
         Ok(())
     } else {
         Err(ApiError::Forbidden)
@@ -196,11 +205,8 @@ pub(crate) async fn remove_organiser(
     if !theirs.joined {
         return Err(ApiError::NotFound);
     }
-    if other != user.id {
-        if !caller.admin {
-            return Err(ApiError::Forbidden);
-        }
-    } else if theirs.organiser {
+    may_demote(caller, other)?;
+    if other == user.id && theirs.organiser {
         keeps_an_organiser(&mut tx, id, other).await?;
     }
     set(&mut tx, id, other, false).await?;

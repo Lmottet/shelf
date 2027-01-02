@@ -56,6 +56,7 @@
     "rename": "Rename",
     "delete": "Delete the club",
     "deleteTitle": "Delete {{club}}?",
-    "deleteWarning": "It goes for good, with its meetings and everyone’s answers."
+    "deleteWarning": "It goes for good, with its meetings and everyone’s answers.",
+    "lastOrganiser": "You’re its only organiser. Make someone else one before you leave or stop organising."
   }
 }

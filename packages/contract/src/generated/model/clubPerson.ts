@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ClubUser } from './clubUser';
+import type { YouMay } from './youMay';
 
 /**
  * One User in a Book club.
@@ -12,6 +13,12 @@ import type { ClubUser } from './clubUser';
 export interface ClubPerson {
   /** Whether they may be made an Organiser of it. */
   allowed_to_organise: boolean;
+  /**
+     * Whether they are its only Organiser, who can neither leave it nor stop
+     * organising it. An Admin can still make them.
+     */
+  last_organiser: boolean;
   organiser: boolean;
   user: ClubUser;
+  you_may: YouMay;
 }

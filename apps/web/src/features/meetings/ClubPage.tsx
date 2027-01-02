@@ -40,21 +40,21 @@ const route = getRouteApi('/_authenticated/_frame/clubs/$clubId');
 
 const sectionHeading = 'font-serif text-2xl font-semibold tracking-tight';
 
-function useViewer() {
-  const me = useQuery(meQuery).data;
-  return { id: me?.id, isAdmin: me?.role === 'admin' };
+function useViewerId() {
+  return useQuery(meQuery).data?.id;
 }
 
 function Person({ club, person }: Readonly<{ club: BookClub; person: ClubPerson }>) {
   const { t } = useTranslation(['meetings', 'meetingView', 'errors']);
-  const viewer = useViewer();
+  const viewerId = useViewerId();
   const remove = useRemoveFromClub(club.id);
   const organising = useSetClubOrganiser(club.id);
   const name = person.user.display_name ?? t('meetingView:unnamed');
-  const isYou = person.user.id === viewer.id;
-  const canRemove = !isYou && (viewer.isAdmin || (club.organiser && !person.organiser));
-  const canAppoint = club.can_manage && !person.organiser && person.allowed_to_organise;
-  const canDemote = person.organiser && (isYou || viewer.isAdmin);
+  const isYou = person.user.id === viewerId;
+  // Its last Organiser is told why they can neither leave nor stop, in place of the buttons.
+  const isStuck = isYou && person.last_organiser;
+  const { remove: canRemove, appoint: canAppoint } = person.you_may;
+  const canDemote = person.you_may.demote && !isStuck;
   const failure = latestPress(remove, organising).error;
   return (
     <li className='flex flex-col gap-2 py-3'>
@@ -97,6 +97,7 @@ function Person({ club, person }: Readonly<{ club: BookClub; person: ClubPerson 
           ) : null}
         </div>
       </div>
+      {isStuck ? <p className='text-sm text-muted-foreground'>{t('club.lastOrganiser')}</p> : null}
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
     </li>
   );
@@ -219,7 +220,8 @@ function ClubMeetings({ club }: Readonly<{ club: BookClub }>) {
 function Leave({ club }: Readonly<{ club: BookClub }>) {
   const { t } = useTranslation(['meetings', 'errors']);
   const navigate = useNavigate();
-  const viewer = useViewer();
+  const viewerId = useViewerId();
+  const isLastOrganiser = club.people.some((person) => person.user.id === viewerId && person.last_organiser);
   const toClubs = () => navigate({ to: '/meetings', replace: true });
   const leave = useRemoveFromClub(club.id, toClubs);
   const remove = useDeleteClub(club.id, toClubs);
@@ -228,7 +230,7 @@ function Leave({ club }: Readonly<{ club: BookClub }>) {
     <div className='flex flex-col items-start gap-3 border-t pt-5'>
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
       <div className='flex flex-wrap gap-3'>
-        {club.joined && viewer.id ? (
+        {viewerId && club.joined && !isLastOrganiser ? (
           <ConfirmDialog
             trigger={<Button variant='outline'>{t('club.leave')}</Button>}
             title={t('club.leaveTitle', { club: club.name })}
@@ -236,7 +238,7 @@ function Leave({ club }: Readonly<{ club: BookClub }>) {
             cancel={t('cancel')}
             confirm={t('club.leave')}
             onConfirm={() => {
-              leave.mutate(viewer.id ?? '');
+              leave.mutate(viewerId);
             }}
           />
         ) : null}
