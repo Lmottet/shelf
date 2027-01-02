@@ -1,3 +1,4 @@
+import type { Edition } from '@shelf/contract/model';
 import { isWithin, LIMITS, normalizeIsbn } from '@shelf/shared';
 
 // What a typed field of an Edition may hold, as the API takes it. The forms say why in their own words.
@@ -25,3 +26,6 @@ export function coverProblem(typed: string): 'address' | 'tooLong' | null {
 }
 
 export const hasTooManyAuthors = (count: number) => count > LIMITS.editionAuthors;
+
+/** Typed in or imported from Audible: no provider supplied it, so its ISBN can be changed. */
+export const isManual = (edition: Pick<Edition, 'source'>) => edition.source === 'manual' || edition.source === 'audible';

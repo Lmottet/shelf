@@ -173,7 +173,7 @@ async fn confirming_saves_the_cached_candidate_as_a_shared_google_edition(pool: 
     assert_eq!(ed["isbn13"], FOX);
     assert_eq!(ed["title"], "Fantastic Mr. Fox");
     assert_eq!(ed["page_count"], 100);
-    assert_eq!(ed["is_manual"], false);
+    assert_eq!(ed["source"], "google");
     assert!(ed["fetched_at"].is_string());
     assert!(
         ed["cover_url"]

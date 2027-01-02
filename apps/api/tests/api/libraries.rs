@@ -191,6 +191,6 @@ async fn a_viewer_sees_a_manual_edition_with_its_isbn(pool: PgPool) {
     let (_, view) = get_json(&u.app, &format!("/libraries/{ann_lib}"), &u.bob).await;
     let manual = &view["items"][2]["edition"];
     assert_eq!(manual["title"], "Manual Audio");
-    assert_eq!(manual["is_manual"], true);
+    assert_eq!(manual["source"], "manual");
     assert_eq!(manual["isbn13"], MANUAL_ISBN);
 }

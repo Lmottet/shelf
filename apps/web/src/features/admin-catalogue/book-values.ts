@@ -1,6 +1,7 @@
 import type { CorrectEdition, Edition, Format } from '@shelf/contract/model';
 import { normalizeIsbn } from '@shelf/shared';
 
+import { isManual } from '@/domain/edition/field-rules';
 import { splitMinutes } from '@/domain/library-item/length';
 import { withAuthor, type ChosenAuthor } from '@/features/edition-fields/AuthorsField';
 
@@ -65,7 +66,7 @@ export function correctionOf(values: BookValues, edition: Edition): CorrectEditi
   if (values.year !== saved.year) change.publication_year = numberOf(values.year);
   if (values.language !== saved.language) change.language = values.language || null;
   if (values.cover.trim() !== saved.cover) change.cover_url = values.cover.trim() || null;
-  if (edition.is_manual) {
+  if (isManual(edition)) {
     const isbn = normalizeIsbn(values.isbn);
     if (isbn !== (edition.isbn13 ?? null)) change.isbn13 = isbn;
   }

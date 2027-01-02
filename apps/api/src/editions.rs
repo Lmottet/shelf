@@ -84,10 +84,6 @@ pub struct Edition {
     /// The ISBN-13, if it has one.
     isbn13: Option<String>,
     source: Source,
-    /// Typed in by a User rather than supplied by a provider.
-    is_manual: bool,
-    /// Brought in from an Audible export, which is not typing it in.
-    from_audible: bool,
     /// An Admin corrected this shared Edition; refreshes must keep it.
     admin_locked: bool,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -163,8 +159,6 @@ struct EditionRow {
     duration_minutes: Option<i32>,
     isbn13: Option<String>,
     source: Source,
-    is_manual: bool,
-    from_audible: bool,
     admin_locked: bool,
     fetched_at: Option<OffsetDateTime>,
     bnf_retrieved_on: Option<Day>,
@@ -181,8 +175,6 @@ macro_rules! edition_query {
                       page_count, chapter_count, duration_minutes,
                       isbn13,
                       source AS "source: Source",
-                      source IN ('manual', 'audible') AS "is_manual!",
-                      asin IS NOT NULL AS "from_audible!",
                       admin_locked, fetched_at,
                       bnf_retrieved_on AS "bnf_retrieved_on: Day"
                FROM editions "#
@@ -286,8 +278,6 @@ pub(crate) async fn by_ids(
                 duration_minutes: row.duration_minutes,
                 isbn13: row.isbn13,
                 source: row.source,
-                is_manual: row.is_manual,
-                from_audible: row.from_audible,
                 admin_locked: row.admin_locked,
                 fetched_at: row.fetched_at,
                 bnf_retrieved_on: row.bnf_retrieved_on,

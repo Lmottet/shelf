@@ -170,7 +170,7 @@ export function FoundBooks({ text, editions }: Readonly<{ text: string; editions
             edition.language ? languageName(edition.language, language) : null,
             t(formatLabelKey(edition.format)),
             edition.isbn13 ? t('found.isbn', { isbn: edition.isbn13 }) : null,
-            edition.is_manual && !edition.from_audible ? t('found.byHand') : null,
+            edition.source === 'manual' ? t('found.byHand') : null,
           ]}
           open={open}
         />

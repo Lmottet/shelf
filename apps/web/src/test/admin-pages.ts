@@ -29,7 +29,7 @@ export function quietMembers() {
 
 /** The book, the Author and the Series of `adminPages`, and of any other address of theirs. */
 export function adminCatalogueReads() {
-  const book = { id, title: 'Tehanu', authors: [], series: [], format: 'physical', source: 'manual', is_manual: true, admin_locked: false };
+  const book = { id, title: 'Tehanu', authors: [], series: [], format: 'physical', source: 'manual', admin_locked: false };
   return [
     http.get(apiUrl(getGetEditionUrl(':id')), () => HttpResponse.json(book)),
     http.get(apiUrl(getGetAuthorUrl(':id')), () => HttpResponse.json({ id, name: 'Ursula K. Le Guin', editions: [] })),

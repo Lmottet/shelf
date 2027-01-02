@@ -186,7 +186,7 @@ pub(crate) async fn put_by_asin(
         sqlx::query!(
             "INSERT INTO editions
                  (id, title, language, format, source, created_at, duration_minutes, asin)
-             VALUES ($1, $2, $3, 'audio', 'manual', $4, $5, $6)",
+             VALUES ($1, $2, $3, 'audio', 'audible', $4, $5, $6)",
             id.get(),
             title as Title,
             language as Option<Language>,

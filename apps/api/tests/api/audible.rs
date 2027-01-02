@@ -44,8 +44,7 @@ async fn a_new_asin_makes_an_audio_edition_with_its_series(pool: PgPool) {
     assert_eq!(author_names(&ed), json!(["Mira Vale"]));
     assert_eq!(ed["format"], "audio");
     // Not typed in, though no provider gave it.
-    assert_eq!(ed["from_audible"], true);
-    assert_eq!(ed["source"], "manual");
+    assert_eq!(ed["source"], "audible");
     assert_eq!(ed["duration_minutes"], 700);
     assert_eq!(ed["language"], "eng");
     assert_eq!(ed["series"][0]["name"], "The Lantern Cycle");

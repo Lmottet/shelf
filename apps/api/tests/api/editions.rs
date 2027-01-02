@@ -101,11 +101,11 @@ async fn every_user_reads_every_edition(pool: PgPool) {
     let u = users(pool.clone()).await;
     let shared = shared_edition(&pool, "9780140328721", "Shared").await;
     let manual = manual_for(&u, &u.ann).await;
-    for (id, is_manual) in [(shared.to_string(), false), (manual, true)] {
+    for (id, source) in [(shared.to_string(), "open_library"), (manual, "manual")] {
         let path = format!("/editions/{id}");
         let (status, ed) = api(&u.app, "GET", &path, Some(&u.bob), None).await;
         assert_eq!(status, 200, "{ed}");
-        assert_eq!(ed["is_manual"], is_manual);
+        assert_eq!(ed["source"], source);
     }
     let unknown = format!("/editions/{}", uuid::Uuid::now_v7());
     assert_eq!(
@@ -260,7 +260,6 @@ async fn an_audible_edition_is_corrected_like_a_manual_one(pool: PgPool) {
 
     assert_eq!(status, 200, "{ed}");
     assert_eq!(ed["source"], "audible");
-    assert_eq!(ed["is_manual"], true);
     assert_eq!(ed["isbn13"], "9780441172719");
 }
 
@@ -808,7 +807,6 @@ async fn an_edition_from_the_bnf_is_read_with_its_retrieval_date(pool: PgPool) {
     let is_from_the_bnf = |edition: &Value| {
         assert_eq!(edition["source"], "bnf", "{edition}");
         assert_eq!(edition["bnf_retrieved_on"], "2026-12-28", "{edition}");
-        assert_eq!(edition["is_manual"], false, "{edition}");
     };
 
     let path = format!("/editions/{id}");
