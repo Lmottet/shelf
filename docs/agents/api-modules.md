@@ -42,7 +42,7 @@ Each only composes other modules' reads.
 
 ## Loans
 
-`loans` owns the `loans` table and every Loan handler. It uses `items` (`Ownership`, the owner's item check and row lock, the item-in-Library check, `borrow` for "add as borrowed", the owner's item shape), `editions` and `users` (`UserName`). No module but `items` uses it, and only `loans::open`.
+`loans` owns the `loans` table and every Loan handler; what a change makes of a Loan is decided in `loans::change`, which takes the facts read under lock and asks no database. It uses `items` (`Ownership`, the owner's item check and row lock, the item-in-Library check, `borrow` for "add as borrowed", the owner's item shape), `editions` and `users` (`UserName`). No module but `items` uses it, and only `loans::open`.
 
 - One Library Item is in one open Loan at most, its own or one linked to it: `loans::open` is the one place that asks, for `items` (which refuses an ownership change meanwhile) and for every Loan write, with the item locked. It never calls `items`.
 - `items` reads the `loans` table itself only for `lent`.
