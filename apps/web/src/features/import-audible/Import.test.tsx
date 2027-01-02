@@ -180,7 +180,7 @@ describe('importing what Hexbound or your Library already has', () => {
 
   it('offers to look for the covers still missing when the file is read again', async () => {
     const { item, searched } = emptyCatalogue();
-    const edition = { ...item.edition, source: 'audible' as const };
+    const edition = item.edition;
     fakeLibrary({ ...item, edition, reading_status: 'finished' });
     server.use(http.get(urlByAsin, () => HttpResponse.json(edition)));
     const { user } = renderApp('/library/add/audible', { languages: ['en'] });
@@ -277,8 +277,8 @@ describe('the dates of a book you have already read', () => {
 describe('a search for covers that is still running', () => {
   it('takes in the covers of the books added meanwhile, one at a time', async () => {
     const { item } = emptyCatalogue();
-    const edition = { ...item.edition, source: 'audible' as const };
-    const other = { ...anItem('Borrowed Time', { format: 'audio' }).edition, source: 'audible' as const };
+    const edition = item.edition;
+    const other = { ...anItem('Borrowed Time', { format: 'audio' }).edition };
     fakeLibrary({ ...item, edition, reading_status: 'finished' });
     const searched: unknown[] = [];
     let running = 0;
