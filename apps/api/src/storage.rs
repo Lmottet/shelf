@@ -11,7 +11,7 @@ use secrecy::ExposeSecret;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use url::Url;
 
-use crate::{config::ImageStorageConfig, error::ApiError};
+use crate::{config::ImageStorageConfig, error::ApiError, limits, remote};
 
 /// R2's one region name.
 const REGION: &str = "auto";
@@ -53,18 +53,6 @@ fn failed(what: &str, cause: impl fmt::Display) -> ApiError {
     ApiError::StorageFailed(format!("{what}: {cause}"))
 }
 
-/// A call storage did not answer. `reqwest` leaves a timeout out of what it
-/// displays.
-fn unanswered(what: &str, e: reqwest::Error) -> ApiError {
-    if e.is_timeout() {
-        failed(what, "timed out")
-    } else if e.is_connect() {
-        failed(what, "could not connect")
-    } else {
-        failed(what, e.without_url())
-    }
-}
-
 fn timestamp(at: OffsetDateTime) -> Result<Timestamp, ApiError> {
     Timestamp::from_second(at.unix_timestamp()).map_err(|e| anyhow::Error::new(e).into())
 }
@@ -82,15 +70,11 @@ impl Storage {
             REGION,
         )
         .expect("validated R2 endpoint");
-        #[allow(
-            clippy::expect_used,
-            reason = "the builder fails only if TLS cannot start"
-        )]
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(TIMEOUT)
-            .build()
-            .expect("static reqwest client configuration");
+        let http = remote::client(
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(TIMEOUT),
+        );
         Self {
             bucket,
             credentials: Credentials::new(
@@ -164,8 +148,8 @@ impl Storage {
         if !res.status().is_success() {
             return Err(failed("GET", res.status()));
         }
-        let bytes = res.bytes().await.map_err(|e| unanswered("GET", e))?;
-        Ok(bytes.into())
+        let max = usize::try_from(limits::IMAGE_BYTES).unwrap_or(usize::MAX);
+        remote::read(res, max).await.map_err(|e| failed("GET", e))
     }
 
     /// Remove the object at `key`. One that is not there is already removed.
@@ -201,7 +185,10 @@ impl Storage {
             if !res.status().is_success() {
                 return Err(failed("LIST", res.status()));
             }
-            let xml = res.text().await.map_err(|e| unanswered("LIST", e))?;
+            let xml = remote::read(res, remote::ANSWER_BYTES)
+                .await
+                .map_err(|e| failed("LIST", e))?;
+            let xml = String::from_utf8(xml).map_err(|_| failed("LIST", "unreadable listing"))?;
             // The parser's error may quote what storage answered.
             let page = ListObjectsV2::parse_response(&xml)
                 .map_err(|_| failed("LIST", "unreadable listing"))?;
@@ -230,10 +217,8 @@ impl Storage {
         url: Url,
         what: &str,
     ) -> Result<reqwest::Response, ApiError> {
-        self.http
-            .request(method, url)
-            .send()
+        remote::send(self.http.request(method, url))
             .await
-            .map_err(|e| unanswered(what, e))
+            .map_err(|e| failed(what, e))
     }
 }

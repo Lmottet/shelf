@@ -12,6 +12,7 @@ use serde_json::Value;
 use url::Url;
 
 use super::receipts::Awaiting;
+use crate::remote::{self, Unanswered};
 
 /// The most messages Expo takes in one request.
 const BATCH: usize = 100;
@@ -145,16 +146,12 @@ impl Expo {
         let receipts_url = base
             .join("--/api/v2/push/getReceipts")
             .expect("static path");
-        #[allow(
-            clippy::expect_used,
-            reason = "the builder fails only if TLS cannot start"
-        )]
-        let http = reqwest::Client::builder()
-            .redirect(redirect::Policy::none())
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(TIMEOUT)
-            .build()
-            .expect("static reqwest client configuration");
+        let http = remote::client(
+            reqwest::Client::builder()
+                .redirect(redirect::Policy::none())
+                .connect_timeout(CONNECT_TIMEOUT)
+                .timeout(TIMEOUT),
+        );
         Self {
             http,
             send_url,
@@ -190,17 +187,15 @@ impl Expo {
                     continue;
                 }
                 Err(error) => {
-                    tracing::warn!(error = %error.without_url(), "Expo receipts request failed");
+                    tracing::warn!(%error, "Expo receipts request failed");
                     continue;
                 }
             };
-            match res.json::<Receipts>().await {
+            match answer::<Receipts>(res).await {
                 Ok(answer) => {
                     receipts.extend(answer.data.into_iter().map(|(id, v)| (id, v.result())));
                 }
-                Err(error) => {
-                    tracing::warn!(error = %error.without_url(), "Expo receipts unreadable");
-                }
+                Err(error) => tracing::warn!(%error, "Expo receipts unreadable"),
             }
         }
         receipts
@@ -210,13 +205,13 @@ impl Expo {
         &self,
         url: &Url,
         body: &(impl Serialize + ?Sized),
-    ) -> reqwest::Result<reqwest::Response> {
-        self.http
+    ) -> Result<reqwest::Response, Unanswered> {
+        let request = self
+            .http
             .post(url.clone())
             .bearer_auth(self.access_token.expose_secret())
-            .json(body)
-            .send()
-            .await
+            .json(body);
+        remote::send(request).await
     }
 
     async fn send_batch(&self, batch: &[Envelope<'_>]) -> Vec<Outcome> {
@@ -235,8 +230,8 @@ impl Expo {
                 }
                 Err(error) => {
                     // Past connecting, Expo may have the messages.
-                    let may_have_them = !error.is_connect();
-                    tracing::warn!(error = %error.without_url(), "Expo send failed");
+                    let may_have_them = !error.never_connected();
+                    tracing::warn!(%error, "Expo send failed");
                     if may_have_them {
                         return unknown(batch.len());
                     }
@@ -250,6 +245,15 @@ impl Expo {
     }
 }
 
+/// What Expo answered, or why it could not be read, safe to log. The parser's
+/// error is not quoted: an answer may name a phone's token.
+async fn answer<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Result<T, String> {
+    let body = remote::read(res, remote::ANSWER_BYTES)
+        .await
+        .map_err(|why| why.to_string())?;
+    serde_json::from_slice(&body).map_err(|_| "not the JSON expected".into())
+}
+
 /// What is said of `sent` messages Expo may or may not have taken.
 fn unknown(sent: usize) -> Vec<Outcome> {
     (0..sent).map(|_| Outcome::Unknown).collect()
@@ -259,14 +263,14 @@ fn unknown(sent: usize) -> Vec<Outcome> {
 /// that cannot be read, or does not have one each, leaves every message
 /// unknown.
 async fn outcomes(res: reqwest::Response, sent: usize) -> Vec<Outcome> {
-    let tickets = match res.json::<Tickets>().await {
+    let tickets = match answer::<Tickets>(res).await {
         Ok(answer) if answer.data.len() == sent => answer.data,
         Ok(_) => {
             tracing::warn!("Expo answered with the wrong number of tickets");
             return unknown(sent);
         }
         Err(error) => {
-            tracing::warn!(error = %error.without_url(), "Expo answer unreadable");
+            tracing::warn!(%error, "Expo answer unreadable");
             return unknown(sent);
         }
     };
