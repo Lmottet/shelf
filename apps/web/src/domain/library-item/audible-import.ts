@@ -19,7 +19,7 @@ import {
 import type { Edition, OwnLibraryItem, Reading } from '@shelf/contract/model';
 import { ApiError } from '@shelf/shared';
 
-import { authorKey, bareTitle, unnumbered } from '@/domain/edition/same-book';
+import { authorKey, bareTitle, unnumbered, volumeIn } from '@/domain/edition/same-book';
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 import { fold } from '@/utils/fold';
@@ -85,9 +85,44 @@ const authorsOf = (names: readonly string[]) =>
 
 const titleOf = (title: string) => fold(unnumbered(bareTitle(title)));
 
+/** The volumes a book says it is: the one in its title, or else its places in its Series. */
+function volumesOf(title: string, positions: readonly (string | number | null | undefined)[]) {
+  const said = volumeIn(title);
+  if (said !== undefined) return [said];
+  const numbers: number[] = [];
+  for (const position of positions) {
+    if (typeof position === 'number' || position?.trim()) numbers.push(Number(position));
+  }
+  return numbers;
+}
+
+/**
+ * Whether the two say they are different volumes of a Series, whose titles read alike without their
+ * numbers. By their places in a Series they share, or else by what either says of itself.
+ */
+function isAnotherVolume(book: AudibleBook, edition: Edition) {
+  const shared: boolean[] = [];
+  for (const { name, position } of book.series) {
+    const theirs = edition.series.find((series) => fold(series.name) === fold(name))?.position;
+    if (typeof theirs === 'number' && position.trim()) shared.push(Number(position) === theirs);
+  }
+  if (shared.length > 0) return !shared.includes(true);
+
+  const ours = volumesOf(
+    book.title,
+    book.series.map(({ position }) => position),
+  );
+  const theirs = volumesOf(
+    edition.title,
+    edition.series.map(({ position }) => position),
+  );
+  return ours.length > 0 && theirs.length > 0 && ours.every((number) => !theirs.includes(number));
+}
+
 /** An audio Edition to suggest as this book's recording; the User says whether it is. */
 function isSameRecording(book: AudibleBook, edition: Edition) {
-  if (edition.format !== 'audio' || titleOf(edition.title) !== titleOf(book.title)) return false;
+  const isAlike = edition.format === 'audio' && titleOf(edition.title) === titleOf(book.title);
+  if (!isAlike || isAnotherVolume(book, edition)) return false;
   const theirs = edition.duration_minutes;
   const ours = book.duration_minutes;
   const apart = theirs && ours ? Math.abs(theirs - ours) : undefined;

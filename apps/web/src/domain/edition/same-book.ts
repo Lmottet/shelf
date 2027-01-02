@@ -22,3 +22,11 @@ export const unnumbered = (title: string) => title.replace(NUMBERED, () => '');
 
 /** An Author's name as compared: "J.K." and "J. K." are one person. */
 export const authorKey = (name: string) => fold(name).replaceAll(/[. ]/g, '');
+
+const VOLUME = /(?:\bbook |\bvol(?:ume|\.)? |#)(\d+(?:\.\d+)?)/i;
+
+/** The volume a title says it is, which `bareTitle` may drop. */
+export function volumeIn(title: string): number | undefined {
+  const volume = VOLUME.exec(title)?.[1];
+  return volume === undefined ? undefined : Number(volume);
+}

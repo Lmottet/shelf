@@ -354,6 +354,28 @@ describe('looking over a long export', () => {
     expect(screen.queryAllByRole('checkbox', { name: /^Same recording as/ })).toHaveLength(isSuggested ? 1 : 0);
   });
 
+  it.each([
+    ['another number in its title', 'Ashfall (Ember, Book 2)', [], false],
+    ['the same number in its title', 'Ashfall (Ember, Book 1)', [], true],
+    ['no number', 'Ashfall', [], true],
+    ['another place in the Series', 'Ashfall', [{ series_id: 's-1', name: 'Ember', position: 2 }], false],
+    ['the same place in the Series', 'Ashfall', [{ series_id: 's-1', name: 'Ember', position: 1 }], true],
+  ])('tells volumes apart: an Edition with %s', async (_, title, series, isSuggested) => {
+    fakeLibrary();
+    emptyCatalogue();
+    const { edition } = anItem(title, { format: 'audio', author: '미라' });
+    server.use(http.get(urlSearch, () => HttpResponse.json({ editions: [{ ...edition, series }], more: false })));
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+    const written = { 'Book Series Info': 'asin:B000000000,title:Ember', Subtitle: 'Ember, Book 1', Authors: '미라' };
+    const books = [{ ASIN: 'B000000009', Title: 'Ashfall', ...written }];
+    const zip = await aZip({ 'x/Library.csv': aLibraryCsv(books) });
+
+    await user.upload(await screen.findByLabelText('Your Audible file'), new File([zip], 'Audible.zip'));
+    await checked();
+
+    expect(screen.queryAllByRole('checkbox', { name: /^Same recording as/ })).toHaveLength(isSuggested ? 1 : 0);
+  });
+
   it('goes on from the book it failed on', async () => {
     fakeLibrary();
     emptyCatalogue();
