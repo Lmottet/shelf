@@ -169,50 +169,16 @@ pub enum ApiError {
     /// A 409 of its own: "already exists" would be the wrong thing to say.
     #[error("already decided: {0}")]
     AlreadyDecided(String),
-    #[error("the Reading is closed")]
-    ReadingClosed,
-    #[error("a timer is already running")]
-    SittingRunning,
-    #[error("the timer was already stopped")]
-    SittingStopped,
-    #[error("the Meeting is cancelled")]
-    MeetingCancelled,
-    #[error("the Meeting has started")]
-    MeetingStarted,
-    #[error("already in the Book club")]
-    AlreadyInClub,
-    #[error("not an Organiser")]
-    NotAnOrganiser,
-    #[error("the Book club's last Organiser")]
-    LastOrganiser,
-    #[error("the Library Item has an open Loan")]
-    LoanOpen,
-    #[error("the ownership does not allow the Loan")]
-    LoanNeedsOwnership,
-    #[error("the lender does not own the Edition")]
-    LenderNotOwner,
-    #[error("the Loan is already returned")]
-    LoanReturned,
-    #[error("the Edition is already owned")]
-    AlreadyOwned,
-    #[error("an Edition still lists the Author")]
-    AuthorListed,
-    #[error("the bot is still in the Guild")]
-    GuildJoined,
-    #[error("already linked to Discord")]
-    DiscordAlreadyLinked,
     #[error("the Discord bot is disconnected")]
     BotDisconnected,
-    #[error("the User wrote Blog Posts")]
-    UserHasBlogPosts,
     #[error("the User is disabled")]
     UserDisabled,
-    #[error("another User has this email")]
-    EmailOfUser,
-    #[error("the email is kept for an Admin")]
-    EmailOfAdmin,
-    #[error("the email has a pending Invitation")]
-    EmailInvited,
+    /// A 409 with a `code` and a sentence of its own; the constants below.
+    #[error("refused: {detail}")]
+    Blocked {
+        code: ProblemCode,
+        detail: &'static str,
+    },
     /// A 422 that clients tell apart from a field that does not fit. The
     /// detail may name a field and its bound, never what was sent.
     #[error("refused: {detail}")]
@@ -236,6 +202,41 @@ pub enum ApiError {
     /// generic body.
     #[error("internal error: {0:#}")]
     Internal(#[from] anyhow::Error),
+}
+
+/// What the state of what was asked about forbids: a 409. A new one is a
+/// `ProblemCode` and a line here.
+macro_rules! blocked {
+    ($($name:ident = $code:ident, $detail:literal;)*) => {
+        impl ApiError {
+            $(pub(crate) const $name: ApiError = ApiError::Blocked {
+                code: ProblemCode::$code,
+                detail: $detail,
+            };)*
+        }
+    };
+}
+blocked! {
+    READING_CLOSED = ReadingClosed, "This Reading is finished or abandoned.";
+    SITTING_RUNNING = SittingRunning, "A timer is already running.";
+    SITTING_STOPPED = SittingStopped, "The timer was already stopped.";
+    MEETING_CANCELLED = MeetingCancelled, "This Meeting is cancelled.";
+    MEETING_STARTED = MeetingStarted, "This Meeting has started.";
+    ALREADY_IN_CLUB = AlreadyInClub, "They are already in this Book club.";
+    NOT_AN_ORGANISER = NotAnOrganiser, "They are not an Organiser.";
+    LAST_ORGANISER = LastOrganiser, "You are the last Organiser of this Book club.";
+    LOAN_OPEN = LoanOpen, "This Library Item has an open Loan.";
+    LOAN_NEEDS_OWNERSHIP = LoanNeedsOwnership, "This Library Item's ownership does not allow the Loan.";
+    LENDER_NOT_OWNER = LenderNotOwner, "This User does not own the Edition.";
+    LOAN_RETURNED = LoanReturned, "This Loan is already returned.";
+    ALREADY_OWNED = AlreadyOwned, "You already own this Edition.";
+    AUTHOR_LISTED = AuthorListed, "An Edition still lists this Author.";
+    GUILD_JOINED = GuildJoined, "The bot is still in this Guild.";
+    DISCORD_ALREADY_LINKED = DiscordAlreadyLinked, "The User or the Discord identity already has a Discord link.";
+    USER_HAS_BLOG_POSTS = UserHasBlogPosts, "This User wrote Blog Posts.";
+    EMAIL_OF_USER = EmailOfUser, "Another User has this email.";
+    EMAIL_OF_ADMIN = EmailOfAdmin, "This email is kept for an Admin.";
+    EMAIL_INVITED = EmailInvited, "This email has a pending Invitation.";
 }
 
 /// A failed query is a bug in our SQL or an outage: a 500, unless the pool
@@ -499,62 +500,6 @@ impl IntoResponse for ApiError {
             ApiError::NotFound => problem_for_status(StatusCode::NOT_FOUND),
             ApiError::Conflict(d) => conflict(ProblemCode::Conflict, d),
             ApiError::AlreadyDecided(d) => conflict(ProblemCode::AlreadyDecided, d),
-            ApiError::ReadingClosed => conflict(
-                ProblemCode::ReadingClosed,
-                "This Reading is finished or abandoned.",
-            ),
-            ApiError::MeetingCancelled => {
-                conflict(ProblemCode::MeetingCancelled, "This Meeting is cancelled.")
-            }
-            ApiError::SittingRunning => {
-                conflict(ProblemCode::SittingRunning, "A timer is already running.")
-            }
-            ApiError::SittingStopped => conflict(
-                ProblemCode::SittingStopped,
-                "The timer was already stopped.",
-            ),
-            ApiError::MeetingStarted => {
-                conflict(ProblemCode::MeetingStarted, "This Meeting has started.")
-            }
-            ApiError::AlreadyInClub => conflict(
-                ProblemCode::AlreadyInClub,
-                "They are already in this Book club.",
-            ),
-            ApiError::NotAnOrganiser => {
-                conflict(ProblemCode::NotAnOrganiser, "They are not an Organiser.")
-            }
-            ApiError::LastOrganiser => conflict(
-                ProblemCode::LastOrganiser,
-                "You are the last Organiser of this Book club.",
-            ),
-            ApiError::LoanOpen => {
-                conflict(ProblemCode::LoanOpen, "This Library Item has an open Loan.")
-            }
-            ApiError::LoanNeedsOwnership => conflict(
-                ProblemCode::LoanNeedsOwnership,
-                "This Library Item's ownership does not allow the Loan.",
-            ),
-            ApiError::LenderNotOwner => conflict(
-                ProblemCode::LenderNotOwner,
-                "This User does not own the Edition.",
-            ),
-            ApiError::LoanReturned => {
-                conflict(ProblemCode::LoanReturned, "This Loan is already returned.")
-            }
-            ApiError::AlreadyOwned => {
-                conflict(ProblemCode::AlreadyOwned, "You already own this Edition.")
-            }
-            ApiError::AuthorListed => conflict(
-                ProblemCode::AuthorListed,
-                "An Edition still lists this Author.",
-            ),
-            ApiError::GuildJoined => {
-                conflict(ProblemCode::GuildJoined, "The bot is still in this Guild.")
-            }
-            ApiError::DiscordAlreadyLinked => conflict(
-                ProblemCode::DiscordAlreadyLinked,
-                "The User or the Discord identity already has a Discord link.",
-            ),
             // Not logged: a monitor asks every few minutes, and the gateway
             // already logs why the connection dropped.
             ApiError::BotDisconnected => unavailable(
@@ -564,20 +509,7 @@ impl IntoResponse for ApiError {
             ApiError::UserDisabled => {
                 forbidden(ProblemCode::UserDisabled, "This User is disabled.")
             }
-            ApiError::EmailOfUser => {
-                conflict(ProblemCode::EmailOfUser, "Another User has this email.")
-            }
-            ApiError::EmailOfAdmin => conflict(
-                ProblemCode::EmailOfAdmin,
-                "This email is kept for an Admin.",
-            ),
-            ApiError::EmailInvited => conflict(
-                ProblemCode::EmailInvited,
-                "This email has a pending Invitation.",
-            ),
-            ApiError::UserHasBlogPosts => {
-                conflict(ProblemCode::UserHasBlogPosts, "This User wrote Blog Posts.")
-            }
+            ApiError::Blocked { code, detail } => conflict(*code, detail),
             ApiError::Refused { code, detail } => {
                 problem_response(StatusCode::UNPROCESSABLE_ENTITY, *code, "Refused", detail)
             }

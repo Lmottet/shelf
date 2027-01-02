@@ -448,7 +448,7 @@ pub(crate) async fn borrow(
     .fetch_one(&mut *db)
     .await?;
     match row.ownership {
-        Ownership::Owned => return Err(ApiError::AlreadyOwned),
+        Ownership::Owned => return Err(ApiError::ALREADY_OWNED),
         Ownership::Wishlist => {
             sqlx::query!(
                 "UPDATE library_items SET ownership = $2, updated_at = $3
@@ -671,7 +671,7 @@ pub(crate) async fn update(
         && lock_own_item(&mut tx, user.id, id).await? != wanted
         && loans::open::on_item(&mut tx, id).await?
     {
-        return Err(ApiError::LoanOpen);
+        return Err(ApiError::LOAN_OPEN);
     }
     let done = sqlx::query!(
         "UPDATE library_items i SET

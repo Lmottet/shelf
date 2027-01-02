@@ -277,7 +277,7 @@ pub(crate) async fn answer(
     let open = lock_open(&mut tx, id, user.id, For::Anyone).await?;
     // Read under the lock: a start moved meanwhile is the one that counts.
     if state.clock.now() >= open.details.starts_at {
-        return Err(ApiError::MeetingStarted);
+        return Err(ApiError::MEETING_STARTED);
     }
     write(&mut tx, id, user.id, Some(input.going), false, &state).await?;
     let row = row(&mut tx, id).await?;

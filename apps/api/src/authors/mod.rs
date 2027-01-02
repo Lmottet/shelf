@@ -290,7 +290,7 @@ pub(crate) async fn delete(
         .await
         .map_err(error::on_constraint(
             "edition_authors_author_id_fkey",
-            ApiError::AuthorListed,
+            ApiError::AUTHOR_LISTED,
         ))?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

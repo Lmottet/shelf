@@ -341,7 +341,7 @@ pub(crate) async fn delete(
             .fetch_optional(&state.db)
             .await?;
         return Err(match joined {
-            Some(_) => ApiError::GuildJoined,
+            Some(_) => ApiError::GUILD_JOINED,
             None => ApiError::NotFound,
         });
     }

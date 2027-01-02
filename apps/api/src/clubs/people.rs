@@ -31,7 +31,7 @@ async fn keeps_an_organiser(
     if another {
         Ok(())
     } else {
-        Err(ApiError::LastOrganiser)
+        Err(ApiError::LAST_ORGANISER)
     }
 }
 
@@ -165,7 +165,7 @@ pub(crate) async fn add_organiser(
     .await?
     .ok_or(ApiError::NotFound)?;
     if !allowed {
-        return Err(ApiError::NotAnOrganiser);
+        return Err(ApiError::NOT_AN_ORGANISER);
     }
     set(&mut tx, id, other, true).await?;
     // Read again: they may have appointed themselves, as an Admin in the club.

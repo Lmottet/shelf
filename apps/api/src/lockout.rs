@@ -139,7 +139,7 @@ pub(crate) async fn change_email(
     let mut tx = state.db.begin().await?;
     let user = lock_member(&mut tx, id).await?;
     if state.config.admin_emails.contains(&email) {
-        return Err(ApiError::EmailOfAdmin);
+        return Err(ApiError::EMAIL_OF_ADMIN);
     }
     let invited = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM invitations
@@ -149,7 +149,7 @@ pub(crate) async fn change_email(
     .fetch_one(&mut *tx)
     .await?;
     if invited {
-        return Err(ApiError::EmailInvited);
+        return Err(ApiError::EMAIL_INVITED);
     }
     sqlx::query!(
         "UPDATE users SET email = $2, google_sub = NULL, google_name = NULL WHERE id = $1",
@@ -160,7 +160,7 @@ pub(crate) async fn change_email(
     .await
     .map_err(error::on_constraint(
         "users_email_key",
-        ApiError::EmailOfUser,
+        ApiError::EMAIL_OF_USER,
     ))?;
     sessions::end_all(&mut tx, user).await?;
     discord::links::remove_in(&mut tx, user).await?;

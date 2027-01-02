@@ -173,7 +173,7 @@ async fn lock_open(
     let club = BookClubId::from(row.club_id);
     require(db, club, user, who).await?;
     if row.cancelled_at.is_some() {
-        return Err(ApiError::MeetingCancelled);
+        return Err(ApiError::MEETING_CANCELLED);
     }
     Ok(Open {
         club,
