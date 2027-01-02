@@ -20888,19 +20888,19 @@
           },
           {
             "type": "object",
-            "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it. The same name typed twice in one list is one Author.",
+            "description": "The Author who has this name, case, accents, spaces and full stops aside,\nor else a new one. At most 500 characters.",
             "required": [
               "name"
             ],
             "properties": {
               "name": {
                 "type": "string",
-                "description": "A new Author by this name, at most 500 characters, even if another\nAuthor has it. The same name typed twice in one list is one Author."
+                "description": "The Author who has this name, case, accents, spaces and full stops aside,\nor else a new one. At most 500 characters."
               }
             }
           }
         ],
-        "description": "An Author as a User or an Admin gives them: one picked, or a new one typed."
+        "description": "An Author as a User or an Admin gives them: one picked, or a name typed."
       },
       "AuthorPage": {
         "type": "object",

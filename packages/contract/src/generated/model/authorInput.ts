@@ -6,15 +6,15 @@
  */
 
 /**
- * An Author as a User or an Admin gives them: one picked, or a new one typed.
+ * An Author as a User or an Admin gives them: one picked, or a name typed.
  */
 export type AuthorInput = {
   /** An existing Author. */
   id: string;
 } | {
   /**
-     * A new Author by this name, at most 500 characters, even if another
-     * Author has it. The same name typed twice in one list is one Author.
+     * The Author who has this name, case, accents, spaces and full stops aside,
+     * or else a new one. At most 500 characters.
      */
   name: string;
 };

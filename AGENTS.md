@@ -53,7 +53,7 @@ Modules are flat shared ones and one per entity or feature in `apps/api/src`; de
 
 Every transaction locks in this order. A step may be skipped, never taken after a later one, and each set of rows is locked in id order.
 
-1. `authors::links::lock`, if it changes an Edition's Authors or an Author's name.
+1. `authors::links::lock`, if it changes an Edition's Authors or an Author's name, or creates a Series by name.
 2. Catalogue targets: Editions, then Series, then Authors.
 3. Posts, then their Reference rows.
 4. Book clubs' rows, one id order for all, then (when an Organiser permission changes) their Users.
