@@ -319,6 +319,26 @@ describe('a search for covers that is still running', () => {
 });
 
 describe('looking over a long export', () => {
+  it('searches for a title as it is written, without what is added to it', async () => {
+    fakeLibrary();
+    emptyCatalogue();
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(urlSearch, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('q'));
+        return HttpResponse.json({ editions: [], more: false });
+      }),
+    );
+    const { user } = renderApp('/library/add/audible', { languages: ['en'] });
+    const books = [{ ASIN: 'B000000009', Title: 'The Queen’s Gambit (Unabridged), Book 2' }];
+    const zip = await aZip({ 'x/Library.csv': aLibraryCsv(books) });
+
+    await user.upload(await screen.findByLabelText('Your Audible file'), new File([zip], 'Audible.zip'));
+    await checked();
+
+    expect(asked).toEqual(['The Queen’s Gambit']);
+  });
+
   it.each([
     ['of the very same length', 600, true],
     ['a few minutes apart', 603, false],

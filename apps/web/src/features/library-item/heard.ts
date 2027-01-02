@@ -1,20 +1,11 @@
 import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
 
+import { authorKey, bareTitle, unnumbered } from '@/domain/edition/same-book';
 import { useOwnItems } from '@/domain/library-item/queries';
 import { fold } from '@/utils/fold';
 
-// What an Edition adds to a title, in brackets, that says nothing of which book it is.
-const BRACKETED = /[([][^()[\]]*[)\]]/g;
-const ADDED = /\b(?:book|series|edition|unabridged|novel|dramatized|trilogy|saga)\b/;
-const NUMBERED = /, book \d+$/;
-
-const titleOf = ({ title }: Edition) =>
-  fold(title)
-    .replaceAll(BRACKETED, (group) => (ADDED.test(group) ? '' : group))
-    .replaceAll(/ {2,}/g, ' ')
-    .trim();
-// "J.K." and "J. K." are one person.
-const authorOf = ({ authors }: Edition) => fold(authors[0]?.name ?? '').replaceAll(/[. ]/g, '');
+const titleOf = ({ title }: Edition) => fold(bareTitle(title));
+const authorOf = ({ authors }: Edition) => authorKey(authors[0]?.name ?? '');
 
 const known = new WeakMap<readonly OwnLibraryItem[], ReadonlySet<string>>();
 
@@ -27,7 +18,7 @@ function listened(items: readonly OwnLibraryItem[]): ReadonlySet<string> {
       heard.flatMap(({ edition }) => {
         const title = titleOf(edition);
         // A print title seldom ends with its number where an audiobook's does.
-        return [title, title.replace(NUMBERED, () => '')].map((one) => `${one}|${authorOf(edition)}`);
+        return [title, unnumbered(title)].map((one) => `${one}|${authorOf(edition)}`);
       }),
     );
     known.set(items, books);
