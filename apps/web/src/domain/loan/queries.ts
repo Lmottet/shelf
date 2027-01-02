@@ -1,11 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { addBorrowedItem, deleteLoan, listBorrowedLoans, listItemLoans, listOwnLoans, returnLoan, startLoan, updateLoan } from '@shelf/contract';
+import {
+  addBorrowedItem,
+  deleteLoan,
+  listBorrowedLoans,
+  listLibraryItemLoans,
+  listOwnLoans,
+  returnLoan,
+  startLoan,
+  updateLoan,
+} from '@shelf/contract';
 import type { BorrowedLoan, NewLoan, OwnLoan, UpdateLoan } from '@shelf/contract/model';
 import { libraryKeys, loanKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 import { editionSubjects, type MutationDeclaration } from '@/libs/invalidation';
+
+import { librariesQuery } from '../library-item/member';
 
 /** What a Loan of either side shows. */
 const loanSubjects = ['loan', 'user', ...editionSubjects] as const;
@@ -51,33 +62,38 @@ export function useStartLoanOn() {
   return useMutation({ meta: loanChange, mutationFn: ({ itemId, loan }: { itemId: string; loan: NewLoan }) => unwrap(startLoan(itemId, loan)) });
 }
 
-const itemLoansQuery = (itemId: string) => ({
-  meta: { shows: loanSubjects, editions: (loans: OwnLoan[]) => loans.map((loan) => loan.edition) },
+/**
+ * Every Loan of one of your items: those you recorded on it, and one a member recorded having lent
+ * you. Open ones first.
+ */
+export const itemLoansQuery = (itemId: string) => ({
+  meta: { shows: ['loan', 'user'] as const },
   queryKey: libraryKeys.loans(itemId),
-  queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listItemLoans(itemId, { signal })),
+  queryFn: async ({ client, signal }: { client: QueryClient; signal: AbortSignal }) => {
+    const libraries = await client.query({ ...librariesQuery, staleTime: Infinity });
+    const own = libraries.find((library) => library.is_own);
+    if (!own) throw new Error('No Library of yours.');
+    return unwrap(listLibraryItemLoans(own.id, itemId, { signal }));
+  },
 });
 
-/** The Loans recorded on one of your items. */
 export function useItemLoans(itemId: string) {
   return useQuery(itemLoansQuery(itemId));
 }
 
-/** The open Loan of an item you borrowed, as it is now, whoever recorded it: who lent it, `null` if they have no name. */
+/** The Loans naming you as borrower, as they are now. */
 export function useReadBorrowed() {
   const queryClient = useQueryClient();
   return () => queryClient.query({ ...borrowedQuery, staleTime: 0 });
 }
 
+/** The open Loan of an item you borrowed, as it is now, whoever recorded it: who lent it, `null` if they have no name. */
 export function useReadOpenLoan() {
   const queryClient = useQueryClient();
-  const readBorrowed = useReadBorrowed();
   return async (itemId: string): Promise<{ lenderName: string | null } | undefined> => {
-    const theirs = await readBorrowed();
-    const recorded = theirs.find((loan) => loan.borrowed_item_id === itemId && !loan.returned_on);
-    if (recorded) return { lenderName: recorded.lender.display_name ?? null };
-    const yours = await queryClient.query({ ...itemLoansQuery(itemId), staleTime: 0 });
-    const own = yours.find((loan) => loan.direction === 'received' && !loan.returned_on);
-    return own && { lenderName: own.borrower?.display_name ?? own.name ?? null };
+    const loans = await queryClient.query({ ...itemLoansQuery(itemId), staleTime: 0 });
+    const open = loans.find((loan) => loan.direction === 'received' && !loan.returned_on);
+    return open && { lenderName: open.user?.display_name ?? open.name ?? null };
   };
 }
 

@@ -21,6 +21,8 @@ export interface ItemLoan {
      * @nullable
      */
   name?: string | null;
+  /** You recorded it, so you may correct or delete it. */
+  recorded_by_you: boolean;
   /**
      * `YYYY-MM-DD`; null means the Loan is open.
      * @nullable

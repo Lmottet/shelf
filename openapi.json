@@ -22601,6 +22601,7 @@
         "description": "A Loan on an item of any Library, as a viewer sees it. The Edition is the\nitem's.",
         "required": [
           "id",
+          "recorded_by_you",
           "direction"
         ],
         "properties": {
@@ -22618,6 +22619,10 @@
               "null"
             ],
             "description": "The name of someone outside the app, as the item's owner typed it, or\nthe last display name of a borrower who has since been removed."
+          },
+          "recorded_by_you": {
+            "type": "boolean",
+            "description": "You recorded it, so you may correct or delete it."
           },
           "returned_on": {
             "type": [

@@ -105,6 +105,8 @@ pub(crate) struct LoanUser {
 #[derive(Serialize, ToSchema)]
 pub(crate) struct ItemLoan {
     id: Uuid,
+    /// You recorded it, so you may correct or delete it.
+    recorded_by_you: bool,
     /// `lent` from the item, or `received` on it.
     direction: LoanDirection,
     /// Who borrowed it, or lent it; null when `name` says who.
@@ -731,6 +733,7 @@ pub(crate) async fn list_library_item_loans(
     // the borrower's, so the other end is the lender.
     let rows = sqlx::query!(
         r#"SELECT l.id, l.library_item_id = $1 AS "own!",
+                  l.user_id = $2 AS "recorded_by_you!",
                   l.direction AS "direction: LoanDirection", l.counterparty_name,
                   l.started_on AS "started_on: Day", l.returned_on AS "returned_on: Day",
                   u.id AS "user_id?", u.display_name::text AS display_name
@@ -740,11 +743,13 @@ pub(crate) async fn list_library_item_loans(
            WHERE l.library_item_id = $1 OR l.borrower_item_id = $1
            ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC"#,
         item.get(),
+        user.id.get(),
     )
     .fetch_all(&state.db)
     .await?;
     let loans = rows.into_iter().map(|r| ItemLoan {
         id: r.id,
+        recorded_by_you: r.recorded_by_you,
         direction: if r.own {
             r.direction
         } else {

@@ -1088,9 +1088,10 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
     let body = json!({ "name": "Aunt Jo", "started_on": "2026-03-01" });
     let second = lend(&u, &u.ann, &owned, body).await;
 
-    let want = json!([
+    let mut want = json!([
         {
             "id": second,
+            "recorded_by_you": false,
             "direction": "lent",
             "user": null,
             "name": "Aunt Jo",
@@ -1099,6 +1100,7 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
         },
         {
             "id": first,
+            "recorded_by_you": false,
             "direction": "lent",
             "user": { "id": bob, "display_name": "Bob" },
             "name": null,
@@ -1106,12 +1108,20 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
             "returned_on": "2026-03-10",
         },
     ]);
-    for viewer in [&u.bob, &u.admin, &u.ann] {
+    for viewer in [&u.bob, &u.admin] {
         assert_eq!(
             viewed(&u, Some(viewer), &library, &owned).await,
             (200, want.clone())
         );
     }
+    // Its owner recorded them, and so may correct them.
+    for loan in want.as_array_mut().unwrap() {
+        loan["recorded_by_you"] = json!(true);
+    }
+    assert_eq!(
+        viewed(&u, Some(&u.ann), &library, &owned).await,
+        (200, want)
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -1128,6 +1138,7 @@ async fn a_member_reads_who_a_borrowed_item_came_from(pool: PgPool) {
     let item = take(&u, &u.bob, &linked).await;
     let from_ann = json!({
         "id": linked,
+        "recorded_by_you": false,
         "direction": "received",
         "user": { "id": ann, "display_name": "Ann" },
         "name": null,
@@ -1148,6 +1159,12 @@ async fn a_member_reads_who_a_borrowed_item_came_from(pool: PgPool) {
     assert_eq!(loans[0]["user"], Value::Null);
     assert_eq!(loans[1]["id"], linked.as_str());
     assert_eq!(loans[1]["user"]["id"], ann.as_str());
+
+    // The item's owner reads both, and recorded only the one from outside the app.
+    let (status, loans) = viewed(&u, Some(&u.bob), &library, &item).await;
+    assert_eq!(status, 200, "{loans}");
+    assert_eq!(loans[0]["recorded_by_you"], true);
+    assert_eq!(loans[1]["recorded_by_you"], false);
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

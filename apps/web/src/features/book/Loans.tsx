@@ -2,7 +2,7 @@ import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import type { BorrowedLoan, OwnLibraryItem, OwnLoan, UpdateLoan } from '@shelf/contract/model';
+import type { ItemLoan, OwnLibraryItem, UpdateLoan } from '@shelf/contract/model';
 import { LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
@@ -20,7 +20,7 @@ import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
 import { isAtHome, isLendable } from '@/domain/library-item/rules';
 import { isLenderUnknown, useBorrowPress } from '@/domain/library-item/take';
-import { useBorrowedLoans, useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
+import { useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
 import { useAskLender } from '@/features/library-item/LenderAsk';
 import { PersonLoanForm } from '@/features/library-item/PersonLoanForm';
@@ -43,40 +43,29 @@ export interface LoanLine {
   isShared: boolean;
 }
 
-const ownLine = (loan: OwnLoan): LoanLine => ({
-  id: loan.id,
-  way: loan.direction === 'lent' ? 'lent' : 'borrowed',
-  who: loan.borrower?.display_name ?? loan.name ?? '',
-  borrowerId: loan.borrower?.id ?? null,
-  started_on: loan.started_on,
-  returned_on: loan.returned_on,
-  whoCanChange: loan.direction === 'lent' ? 'member-or-name' : 'name',
-  isShared: Boolean(loan.borrower),
-});
-
-const theirLine = (loan: BorrowedLoan): LoanLine => ({
-  id: loan.id,
-  way: 'borrowed',
-  who: loan.lender.display_name ?? '',
-  borrowerId: null,
-  started_on: loan.started_on,
-  returned_on: loan.returned_on,
-  whoCanChange: null,
-  isShared: true,
-});
-
-/** The Loans recorded on your item, and the one a member recorded to you. */
-function useLoans(item: OwnLibraryItem) {
-  const own = useItemLoans(item.id);
-  const borrowed = useBorrowedLoans();
-  const theirs = (borrowed.data ?? []).filter((loan) => loan.borrowed_item_id === item.id);
-  const lines = [...(own.data ?? []).map((loan) => ownLine(loan)), ...theirs.map((loan) => theirLine(loan))];
+const line = (loan: ItemLoan): LoanLine => {
+  const way = loan.direction === 'lent' ? 'lent' : 'borrowed';
+  const editable = way === 'lent' ? 'member-or-name' : 'name';
   return {
-    lines: own.data && borrowed.data ? lines : undefined,
-    error: own.error ?? borrowed.error,
+    id: loan.id,
+    way,
+    who: loan.user?.display_name ?? loan.name ?? '',
+    borrowerId: loan.recorded_by_you ? (loan.user?.id ?? null) : null,
+    started_on: loan.started_on,
+    returned_on: loan.returned_on,
+    whoCanChange: loan.recorded_by_you ? editable : null,
+    isShared: Boolean(loan.user),
+  };
+};
+
+/** The Loans of your item, whoever recorded them. */
+function useLoans(item: OwnLibraryItem) {
+  const loans = useItemLoans(item.id);
+  return {
+    lines: loans.data?.map((loan) => line(loan)),
+    error: loans.error,
     retry: () => {
-      void own.refetch();
-      void borrowed.refetch();
+      void loans.refetch();
     },
   };
 }
