@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { coverProblem, hasTooManyAuthors, isBlankOrWithin, isTypedIsbn, isTypedYear, titleProblem } from '@/domain/edition/field-rules';
+import { coverProblem, hasTooManyAuthors, isBlankOrWithin, isManual, isTypedIsbn, isTypedYear, titleProblem } from '@/domain/edition/field-rules';
 import { useCorrectEdition } from '@/domain/edition/queries';
 import { lengthMaximums, MAX_HOURS } from '@/domain/library-item/length';
 import { AuthorsField } from '@/features/edition-fields/AuthorsField';
@@ -167,12 +167,12 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
               )}
             </Field>
           </div>
-          {edition.is_manual ? (
+          {isManual(edition) ? (
             <Field control={control} name='isbn' label={t('book.isbn')} rules={rules.isbn}>
               {(field) => <Input autoComplete='off' className='tabular' {...field} value={field.value} />}
             </Field>
           ) : null}
-          {edition.isbn13 && !edition.is_manual ? <p className='tabular text-sm'>{t('book.isbnShown', { isbn: edition.isbn13 })}</p> : null}
+          {edition.isbn13 && !isManual(edition) ? <p className='tabular text-sm'>{t('book.isbnShown', { isbn: edition.isbn13 })}</p> : null}
           <Field control={control} name='cover' label={t('book.cover')} rules={rules.cover}>
             {(field) => <Input type='url' autoComplete='off' {...field} value={field.value} />}
           </Field>

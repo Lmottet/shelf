@@ -23,7 +23,6 @@ const en = { languages: ['en'] };
 const aBook = (id: string, title: string, over: Partial<Edition> = {}): Edition => ({
   ...anItem(title).edition,
   id,
-  is_manual: false,
   source: 'open_library',
   isbn13: '9780441172719',
   publication_year: 1965,
@@ -32,7 +31,7 @@ const aBook = (id: string, title: string, over: Partial<Edition> = {}): Edition 
   ...over,
 });
 
-const byHand = () => aBook('zine', 'Zine', { is_manual: true, source: 'manual', isbn13: null });
+const byHand = () => aBook('zine', 'Zine', { source: 'manual', isbn13: null });
 
 const notFound = () => problemResponse(aProblem(404, 'not_found'));
 /** A contract path for any text searched. */

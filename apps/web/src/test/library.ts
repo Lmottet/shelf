@@ -60,8 +60,6 @@ export function anItem(title: string, options: ItemOptions = {}): OwnLibraryItem
       format: options.format ?? 'physical',
       page_count: options.pages === undefined ? 300 : options.pages,
       admin_locked: false,
-      is_manual: false,
-      from_audible: false,
       source: 'manual',
     },
   };

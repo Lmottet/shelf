@@ -23,7 +23,7 @@ async fn a_hit_is_saved_as_a_shared_edition_and_reused(pool: PgPool) {
     assert_eq!(ed["format"], "physical");
     assert_eq!(ed["page_count"], 96);
     assert_eq!(ed["isbn13"], FOX);
-    assert_eq!(ed["is_manual"], false);
+    assert_eq!(ed["source"], "open_library");
     assert!(ed["fetched_at"].is_string());
     let calls = requests_to(&w.app, "/openlibrary").await;
 

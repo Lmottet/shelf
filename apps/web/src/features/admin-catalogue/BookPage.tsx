@@ -48,7 +48,7 @@ function Book({ edition }: Readonly<{ edition: Edition }>) {
             ))}
           </p>
         ) : null}
-        {edition.is_manual && !edition.from_audible ? <p className='text-sm text-muted-foreground'>{t('book.byHand')}</p> : null}
+        {edition.source === 'manual' ? <p className='text-sm text-muted-foreground'>{t('book.byHand')}</p> : null}
       </div>
       {/* The cover above the form, or beside it where there is room. */}
       <div className='grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8'>

@@ -80,8 +80,8 @@ export function ImportPage() {
       },
     });
   };
-  // Imported before and still blank: a file read again offers them.
-  const blank = rows.flatMap(({ known: { edition, item } }) => (item && edition?.from_audible && !edition.cover_url ? edition.id : []));
+  // Imported before and still blank: a file read again offers them. A known Edition was found by its ASIN.
+  const blank = rows.flatMap(({ known: { edition, item } }) => (item && edition && !edition.cover_url ? edition.id : []));
 
   const outcome = bring.data;
   const isReviewing = !outcome && !bring.isPending && rows.length > 0;

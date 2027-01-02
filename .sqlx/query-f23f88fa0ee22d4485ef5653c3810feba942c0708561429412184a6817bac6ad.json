@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      isbn13,\n                      source AS \"source: Source\",\n                      source IN ('manual', 'audible') AS \"is_manual!\",\n                      asin IS NOT NULL AS \"from_audible!\",\n                      admin_locked, fetched_at,\n                      bnf_retrieved_on AS \"bnf_retrieved_on: Day\"\n               FROM editions WHERE id = ANY($1)",
+  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      isbn13,\n                      source AS \"source: Source\",\n                      admin_locked, fetched_at,\n                      bnf_retrieved_on AS \"bnf_retrieved_on: Day\"\n               FROM editions WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -126,18 +126,6 @@
       },
       {
         "ordinal": 11,
-        "name": "is_manual!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 12,
-        "name": "from_audible!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 13,
         "name": "admin_locked",
         "type_info": "Bool",
         "origin": {
@@ -148,7 +136,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 12,
         "name": "fetched_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -159,7 +147,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 13,
         "name": "bnf_retrieved_on: Day",
         "type_info": "Date",
         "origin": {
@@ -187,12 +175,10 @@
       true,
       true,
       false,
-      null,
-      null,
       false,
       true,
       true
     ]
   },
-  "hash": "95127f6431d9dd16a211b524e7cada73a3d9b799d346d06a2457fc34b6b321fc"
+  "hash": "f23f88fa0ee22d4485ef5653c3810feba942c0708561429412184a6817bac6ad"
 }
