@@ -1,7 +1,7 @@
 //! Readings: many passes through one Library Item, each with optional start
 //! and finish dates and an outcome. Reading status is derived from the current
-//! Reading: rank 1 in the `reading_rank` view, which both the status view and
-//! the Readings list read, so "current" has one definition: an open Reading
+//! Reading: rank 1 in the `reading_rank` view, which the Readings list reads and
+//! a trigger keeps on the Library Item with its status, so "current" has one definition: an open Reading
 //! before any ended one, then the newest start or finish date, an ended one
 //! with neither last.
 //!
@@ -114,17 +114,58 @@ macro_rules! reading_query {
     };
 }
 
-/// A finish date ends the Reading, as finished unless said otherwise. Without
-/// one, the outcome alone says whether it ended.
-fn settle(days: Span, outcome: Option<Outcome>) -> Option<Outcome> {
-    outcome.or(days.finished_on.map(|_| Outcome::Finished))
+/// Whether a Reading is still going. An open one has no finish date, which is
+/// why the date lives in the ending.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    Open,
+    /// On an unknown day when that is `None`.
+    Ended(Outcome, Option<Day>),
 }
 
-/// Where a Reading stands: how it ended, if it did, and on what day.
-#[derive(Debug, Clone, Copy)]
-struct End {
-    outcome: Option<Outcome>,
-    on: Option<Day>,
+impl Standing {
+    /// A finish date ends the Reading, as finished unless said otherwise.
+    /// Without one, the outcome alone says whether it ended.
+    fn of(finished_on: Option<Day>, outcome: Option<Outcome>) -> Self {
+        match outcome.or(finished_on.map(|_| Outcome::Finished)) {
+            Some(outcome) => Self::Ended(outcome, finished_on),
+            None => Self::Open,
+        }
+    }
+
+    fn outcome(self) -> Option<Outcome> {
+        match self {
+            Self::Open => None,
+            Self::Ended(outcome, _) => Some(outcome),
+        }
+    }
+
+    fn finished_on(self) -> Option<Day> {
+        match self {
+            Self::Open => None,
+            Self::Ended(_, on) => on,
+        }
+    }
+}
+
+/// A Reading's start and state after an edit of `was`.
+fn edited(
+    started_on: Option<Day>,
+    was: Standing,
+    change: UpdateReading,
+) -> Result<(Span, Standing), ApiError> {
+    let started = change.started_on.or(started_on);
+    // Clearing the finish date resumes, unless an outcome comes with it.
+    let resumes = matches!(change.finished_on, Patch::Clear);
+    let finished = change.finished_on.or(was.finished_on());
+    let outcome = match change.outcome {
+        Patch::Set(outcome) => Some(outcome),
+        _ if resumes => None,
+        Patch::Clear => was.outcome().map(|_| Outcome::Finished),
+        Patch::Keep => was.outcome(),
+    };
+    let days = Span::of(started, finished)?;
+    Ok((days, Standing::of(finished, outcome)))
 }
 
 /// What an edit of a Reading sets off beyond its own row.
@@ -141,14 +182,15 @@ enum Follows {
     Redates(Option<Day>),
 }
 
-fn follows(before: End, after: End) -> Follows {
-    let finished = Some(Outcome::Finished);
-    match (before.outcome, after.outcome) {
-        (None, Some(outcome)) => Follows::Ends(outcome),
-        (was, is) if was == finished && is != finished => Follows::Unfinishes,
-        (was, is) if was == finished && is == finished && before.on != after.on => {
-            Follows::Redates(after.on)
+fn follows(before: Standing, after: Standing) -> Follows {
+    use Outcome::Finished;
+    match (before, after) {
+        (Standing::Open, Standing::Ended(outcome, _)) => Follows::Ends(outcome),
+        (Standing::Ended(Finished, was), Standing::Ended(Finished, is)) if was != is => {
+            Follows::Redates(is)
         }
+        (Standing::Ended(Finished, _), Standing::Ended(Finished, _)) => Follows::Nothing,
+        (Standing::Ended(Finished, _), _) => Follows::Unfinishes,
         _ => Follows::Nothing,
     }
 }
@@ -202,8 +244,8 @@ pub(crate) async fn create_reading(
     Path(item): Path<LibraryItemId>,
     Json(input): Json<NewReading>,
 ) -> Result<(StatusCode, Json<Reading>), ApiError> {
-    let days = Span::of(input.started_on, input.finished_on)?;
-    let outcome = settle(days, input.outcome);
+    Span::of(input.started_on, input.finished_on)?;
+    let outcome = Standing::of(input.finished_on, input.outcome).outcome();
     if input.position.is_some() && outcome.is_some() {
         return Err(ApiError::Validation(
             "position cannot be given on an ended Reading: only one in progress has one".into(),
@@ -357,18 +399,8 @@ pub(crate) async fn update_reading(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    let started = input.started_on.or(current.started_on);
-    // Clearing the finish date resumes, unless an outcome comes with it.
-    let resumes = matches!(input.finished_on, Patch::Clear);
-    let finished = input.finished_on.or(current.finished_on);
-    let outcome = match input.outcome {
-        Patch::Set(outcome) => Some(outcome),
-        _ if resumes => None,
-        Patch::Clear => current.outcome.map(|_| Outcome::Finished),
-        Patch::Keep => current.outcome,
-    };
-    let days = Span::of(started, finished)?;
-    let outcome = settle(days, outcome);
+    let before = Standing::of(current.finished_on, current.outcome);
+    let (days, after) = edited(current.started_on, before, input)?;
     let updated = reading_query!(
         "UPDATE readings r
          SET started_on = $2, finished_on = $3, outcome = $4, updated_at = $5
@@ -376,28 +408,20 @@ pub(crate) async fn update_reading(
          RETURNING",
         "",
         reading.get(),
-        started as Option<Day>,
-        finished as Option<Day>,
-        outcome as Option<Outcome>,
+        days.started_on as Option<Day>,
+        days.finished_on as Option<Day>,
+        after.outcome() as Option<Outcome>,
         state.clock.now(),
     )
     .fetch_one(&mut *tx)
     .await?;
-    let before = End {
-        outcome: current.outcome,
-        on: current.finished_on,
-    };
-    let after = End {
-        outcome,
-        on: updated.finished_on,
-    };
     match follows(before, after) {
         Follows::Nothing => {}
         Follows::Ends(outcome) => {
             let stopped =
                 sittings::stop_for_ending(&mut tx, user.id, reading, state.clock.now()).await?;
             // With no finish date and no timer, the end was reached on no known day.
-            let on = after.on.or_else(|| stopped.as_ref().map(|s| s.day));
+            let on = days.finished_on.or_else(|| stopped.as_ref().map(|s| s.day));
             if outcome == Outcome::Finished
                 && let Some(on) = on
             {
@@ -469,21 +493,21 @@ mod tests {
         use Outcome::{Abandoned, Finished};
         let monday = Some(Day(date!(2026 - 03 - 09)));
         let friday = Some(Day(date!(2026 - 03 - 13)));
-        let end = |outcome, on| End { outcome, on };
-        let open = end(None, None);
-        let done = end(Some(Finished), monday);
+        let end = Standing::Ended;
+        let open = Standing::Open;
+        let done = end(Finished, monday);
         for (before, after, expected) in [
             (open, open, Follows::Nothing),
             (open, done, Follows::Ends(Finished)),
-            (open, end(Some(Finished), None), Follows::Ends(Finished)),
-            (open, end(Some(Abandoned), monday), Follows::Ends(Abandoned)),
+            (open, end(Finished, None), Follows::Ends(Finished)),
+            (open, end(Abandoned, monday), Follows::Ends(Abandoned)),
             (done, open, Follows::Unfinishes),
-            (done, end(Some(Abandoned), monday), Follows::Unfinishes),
+            (done, end(Abandoned, monday), Follows::Unfinishes),
             (done, done, Follows::Nothing),
-            (done, end(Some(Finished), friday), Follows::Redates(friday)),
-            (done, end(Some(Finished), None), Follows::Redates(None)),
-            (end(Some(Abandoned), monday), open, Follows::Nothing),
-            (end(Some(Abandoned), monday), done, Follows::Nothing),
+            (done, end(Finished, friday), Follows::Redates(friday)),
+            (done, end(Finished, None), Follows::Redates(None)),
+            (end(Abandoned, monday), open, Follows::Nothing),
+            (end(Abandoned, monday), done, Follows::Nothing),
         ] {
             assert_eq!(follows(before, after), expected, "{before:?} -> {after:?}");
         }

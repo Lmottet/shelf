@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN s.reading_id END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.library_id, i.user_id,\n           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS \"display_name?\" FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE s.status = 'reading' AND i.user_id <> $1 AND in_circle($1, i.user_id)\n         AND EXISTS (SELECT 1 FROM users u\n                     WHERE u.id = i.user_id AND u.display_name IS NOT NULL) ORDER BY (SELECT u.display_name FROM users u WHERE u.id = i.user_id),\n                  i.user_id, i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      i.reading_status AS \"reading_status: ReadingStatus\",\n                      CASE WHEN i.reading_status = 'reading' THEN i.current_reading_id END\n                          AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.library_id, i.user_id,\n           (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS display_name FROM library_items i\n                    LEFT JOIN readings c ON c.id = i.current_reading_id\n                    WHERE i.edition_id = ANY($1) AND in_circle($2, i.user_id) ORDER BY (SELECT u.display_name FROM users u WHERE u.id = i.user_id), i.user_id",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,12 @@
       },
       {
         "ordinal": 4,
-        "name": "reading_status!: ReadingStatus",
+        "name": "reading_status: ReadingStatus",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "library_item_reading_status",
-            "name": "status"
+            "table": "library_items",
+            "name": "reading_status"
           }
         }
       },
@@ -94,13 +94,14 @@
       },
       {
         "ordinal": 9,
-        "name": "display_name?",
+        "name": "display_name",
         "type_info": "Text",
         "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
+        "UuidArray",
         "Uuid"
       ]
     },
@@ -109,7 +110,7 @@
       false,
       false,
       true,
-      true,
+      false,
       null,
       null,
       false,
@@ -117,5 +118,5 @@
       null
     ]
   },
-  "hash": "88a7e1308e7d5ee5c9038f7b35f4391e8014073c1b92b44847db414a4bce36f9"
+  "hash": "bbca3df984ebe371ce661b7fd8a7f02bb25e33d51ea41750d4791aa74d55c0ef"
 }

@@ -72,6 +72,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ("editions", "asin", "Audible's identifier of a recording"),
     ("editions", "source", "fixed values"),
     ("library_items", "ownership", "fixed values"),
+    ("library_items", "reading_status", "fixed values"),
     ("loans", "direction", "fixed values"),
     ("quotes", "location_kind", "fixed values"),
     ("reading_goals", "unit", "one of two fixed values"),

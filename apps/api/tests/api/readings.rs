@@ -959,4 +959,45 @@ async fn readings_keep_their_status_and_order_when_dates_may_be_unknown(pool: Pg
     assert_eq!(order, order_before);
     let after: Vec<String> = sqlx::query_scalar(status).fetch_all(&pool).await.unwrap();
     assert_eq!(after, status_before);
+    assert_kept(&pool).await;
+}
+
+/// What each item keeps of its current Reading is what the Readings say.
+async fn assert_kept(pool: &PgPool) {
+    let wrong: Vec<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT i.id FROM library_items i
+         JOIN library_item_reading_status s ON s.library_item_id = i.id
+         WHERE (i.current_reading_id, i.reading_status)
+               IS DISTINCT FROM (s.reading_id, s.status)",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert_eq!(wrong, Vec::<uuid::Uuid>::new());
+}
+
+/// Whoever writes a Reading, as the previous release does with plain SQL.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_item_keeps_its_current_reading_through_every_write(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let old = create_reading(&u, &u.ann, &item, json!({ "finished_on": "2026-01-09" })).await;
+    assert_kept(&pool).await;
+    assert_eq!(status_of(&u, &u.ann, &item).await, "finished");
+
+    for write in [
+        "INSERT INTO readings (id, library_item_id, created_at, updated_at)
+         VALUES (gen_random_uuid(), $1::uuid, now(), now())",
+        "UPDATE readings SET outcome = 'abandoned'
+         WHERE library_item_id = $1::uuid AND outcome IS NULL",
+        "DELETE FROM readings WHERE library_item_id = $1::uuid AND outcome = 'abandoned'",
+    ] {
+        sqlx::query(write).bind(&item).execute(&pool).await.unwrap();
+        assert_kept(&pool).await;
+    }
+    let path = format!("/me/library/items/{item}/readings/{old}");
+    let (status, _) = api(&u.app, "DELETE", &path, Some(&u.ann), None).await;
+    assert_eq!(status, 204);
+    assert_kept(&pool).await;
+    assert_eq!(status_of(&u, &u.ann, &item).await, "not_started");
 }
