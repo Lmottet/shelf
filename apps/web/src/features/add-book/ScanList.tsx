@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Ownership } from '@shelf/contract/model';
+import type { Edition, Ownership } from '@shelf/contract/model';
 import { errorMessageKey } from '@shelf/shared';
 
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
@@ -14,6 +14,7 @@ import { Cover } from '@/components/ui/cover';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { authorNames } from '@/domain/edition/author-names';
+import { waysToHave } from '@/domain/library-item/rules';
 import { useIsOnline } from '@/hooks/use-is-online';
 import { cn } from '@/utils/cn';
 
@@ -29,12 +30,12 @@ interface ChoiceProps {
   onChange: (as: Ownership) => void;
   id?: string;
   'aria-label'?: string;
-  /** An audiobook is neither lent nor borrowed. */
-  isLendable?: boolean;
+  /** The book's; none for the choice of the whole pile. */
+  format: Edition['format'] | undefined;
 }
 
 /** Owned, Wishlist or borrowed. */
-function Choice({ onChange, isLendable = true, ...props }: Readonly<ChoiceProps>) {
+function Choice({ onChange, format, ...props }: Readonly<ChoiceProps>) {
   const { t } = useTranslation('addBook');
   return (
     <NativeSelect
@@ -44,7 +45,7 @@ function Choice({ onChange, isLendable = true, ...props }: Readonly<ChoiceProps>
         onChange(event.target.value as Ownership);
       }}
     >
-      {(isLendable ? (['owned', 'wishlist', 'borrowed'] as const) : (['owned', 'wishlist'] as const)).map((how) => (
+      {waysToHave(format).map((how) => (
         <NativeSelectOption key={how} value={how}>
           {t(`how.${how}`)}
         </NativeSelectOption>
@@ -75,9 +76,7 @@ function Entry({ entry, isRepeated }: Readonly<{ entry: PileEntry; isRepeated: b
       {t('retry')}
     </Button>
   );
-  const choose = (
-    <Choice aria-label={t('scan.asBook', { title })} value={as} disabled={isBusy} isLendable={book?.format !== 'audio'} onChange={entry.choose} />
-  );
+  const choose = <Choice aria-label={t('scan.asBook', { title })} value={as} disabled={isBusy} format={book?.format} onChange={entry.choose} />;
 
   let state;
   switch (lookup.state) {
@@ -187,7 +186,7 @@ function Scanned({ repeated }: Readonly<{ repeated?: string }>) {
       {pile.itemsFailure ? <LoadFailure error={pile.itemsFailure.error} onRetry={pile.itemsFailure.retry} /> : null}
       <div className='flex flex-col items-start gap-1.5'>
         <Label htmlFor={choiceId}>{t('scan.as')}</Label>
-        <Choice id={choiceId} value={pile.choice} disabled={pile.isBusy} onChange={pile.choose} />
+        <Choice id={choiceId} format={undefined} value={pile.choice} disabled={pile.isBusy} onChange={pile.choose} />
       </div>
       <ul className='flex w-full flex-col gap-2'>
         {pile.entries.map((entry) => (

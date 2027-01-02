@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { resumed } from '@/domain/library-item/reading';
 import { useChangeReading, useClearRating, useSetOwnership } from '@/domain/library-item/record';
+import { isAtHome, isLendable } from '@/domain/library-item/rules';
 import { useMarkBorrowed } from '@/domain/library-item/take';
 import { SeriesForm } from '@/features/edition-fields/SeriesForm';
 import { useAskLender } from '@/features/library-item/LenderAsk';
@@ -50,9 +51,8 @@ function useCopyActions(item: OwnLibraryItem, onBorrowed: () => void) {
           clear.mutate(undefined);
         }
       : null,
-    isAtHome: item.ownership === 'owned' && !item.lent,
-    // An audiobook is not handed over.
-    isLendable: item.edition.format !== 'audio',
+    isAtHome: isAtHome(item),
+    isLendable: isLendable(item.edition.format),
     toWishlist: () => {
       set.mutate('wishlist');
     },

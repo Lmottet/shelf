@@ -3,6 +3,7 @@ import type { Ownership } from '@shelf/contract/model';
 import type { Lookup } from '@/domain/edition/lookup-state';
 import { useScannedLookups } from '@/domain/edition/queries';
 import { useOwnItems } from '@/domain/library-item/queries';
+import { waysToHave } from '@/domain/library-item/rules';
 import { pressFor } from '@/domain/library-item/take';
 
 import { useScanList } from './scan-list';
@@ -13,7 +14,7 @@ function possible(as: Ownership, lookup: Lookup | undefined): Ownership {
   let book;
   if (lookup?.state === 'found') book = lookup.edition;
   else if (lookup?.state === 'candidate') book = lookup.candidate;
-  return as === 'borrowed' && book?.format === 'audio' ? 'owned' : as;
+  return book && !waysToHave(book.format).includes(as) ? 'owned' : as;
 }
 
 /** What the press will do with a book you have this way, or don't have. */
