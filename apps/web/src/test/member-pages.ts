@@ -70,6 +70,8 @@ export function quietMeeting() {
   const meeting = {
     id: meetingId,
     starts_at: '2000-01-15T17:00:00Z',
+    has_started: true,
+    is_over: true,
     counts: { going: 0, not_going: 0, no_answer: 0 },
     references: [],
     going: [],

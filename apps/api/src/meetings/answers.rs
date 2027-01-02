@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -69,6 +70,7 @@ pub(super) async fn summaries(
     db: &mut PgConnection,
     rows: Vec<MeetingRow>,
     viewer: UserId,
+    now: OffsetDateTime,
 ) -> Result<Vec<MeetingSummary>, ApiError> {
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
     // One statement, so the counts and `my_answer` agree.
@@ -109,7 +111,7 @@ pub(super) async fn summaries(
         .map(|row| {
             let (counts, mine) = tallies.remove(&row.id).unwrap_or_default();
             let can_manage = organised.contains(&row.club_id);
-            row.summary(counts, mine.map(Answer::of), can_manage)
+            row.summary(counts, mine.map(Answer::of), can_manage, now)
         })
         .collect())
 }
@@ -119,6 +121,7 @@ pub(super) async fn detail(
     db: &mut PgConnection,
     row: MeetingRow,
     viewer: &AuthUser,
+    now: OffsetDateTime,
 ) -> Result<Meeting, ApiError> {
     let users = sqlx::query!(
         r#"SELECT u.id, u.display_name::text AS display_name,
@@ -161,7 +164,7 @@ pub(super) async fn detail(
         .await?
         .organiser;
     let mut meeting = Meeting {
-        summary: row.summary(counts, mine, organiser),
+        summary: row.summary(counts, mine, organiser, now),
         going,
         not_going,
         no_answer: organiser.then_some(no_answer),
@@ -265,7 +268,7 @@ pub(crate) async fn answer(
     }
     write(&mut tx, id, user.id, Some(input.going), false, &state).await?;
     let row = row(&mut tx, id).await?;
-    let meeting = detail(&mut tx, row, &user).await?;
+    let meeting = detail(&mut tx, row, &user, state.clock.now()).await?;
     tx.commit().await?;
     Ok(Json(meeting))
 }
@@ -299,7 +302,7 @@ async fn record(
     .ok_or(ApiError::NotFound)?;
     write(&mut tx, id, user, going, true, &state).await?;
     let row = row(&mut tx, id).await?;
-    let meeting = detail(&mut tx, row, &organiser).await?;
+    let meeting = detail(&mut tx, row, &organiser, state.clock.now()).await?;
     tx.commit().await?;
     Ok(Json(meeting))
 }

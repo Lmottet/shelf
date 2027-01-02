@@ -25,10 +25,13 @@ function aBook(title: string, position: number, on: string, pages = 300): OwnLib
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
 function aMeeting(changes: Partial<MeetingSummary> = {}): MeetingSummary {
-  const startsAt = inDays(5);
+  const startsAt = changes.starts_at ?? inDays(5);
+  const isPast = Date.parse(startsAt) <= Date.now();
   return {
     id: 'm1',
     starts_at: startsAt,
+    has_started: isPast,
+    is_over: isPast,
     counts: { going: 0, not_going: 0 } as MeetingSummary['counts'],
     references: [],
     club: { id: 'c1', name: 'Les mardis' },

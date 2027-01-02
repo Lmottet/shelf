@@ -18,6 +18,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use self::{input::Details, references::MeetingReference};
+use crate::clock;
 use crate::{
     auth::AuthUser,
     clubs,
@@ -46,8 +47,11 @@ impl MeetingRow {
         counts: answers::AnswerCounts,
         my_answer: Option<answers::Answer>,
         can_manage: bool,
+        now: OffsetDateTime,
     ) -> MeetingSummary {
         MeetingSummary {
+            has_started: now >= self.starts_at,
+            is_over: is_over(self.starts_at, self.ends_at, now),
             id: self.id,
             club: MeetingClub {
                 id: self.club_id,
@@ -64,6 +68,19 @@ impl MeetingRow {
             counts,
             my_answer,
         }
+    }
+}
+
+/// A Meeting lasts until it ends or, with no end time, until the end of that
+/// day in Paris.
+fn is_over(
+    starts_at: OffsetDateTime,
+    ends_at: Option<OffsetDateTime>,
+    now: OffsetDateTime,
+) -> bool {
+    match ends_at {
+        Some(ends_at) => now >= ends_at,
+        None => clock::in_paris(now).date() > clock::in_paris(starts_at).date(),
     }
 }
 
@@ -85,6 +102,10 @@ pub(crate) struct MeetingSummary {
     starts_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339::option")]
     ends_at: Option<OffsetDateTime>,
+    /// It has started, which freezes your own Answer.
+    has_started: bool,
+    /// It is past: it has ended or, with no end time, its day in Paris is over.
+    is_over: bool,
     /// Where people meet, as free text.
     place: Option<String>,
     /// Where to join online: an `http` or `https` URL.
@@ -254,7 +275,7 @@ pub(crate) async fn list(
     .fetch_all(&state.db)
     .await?;
     let mut db = state.db.acquire().await?;
-    let mut meetings = answers::summaries(&mut db, meetings, user.id).await?;
+    let mut meetings = answers::summaries(&mut db, meetings, user.id, state.clock.now()).await?;
     add_references(&mut db, &mut meetings).await?;
     Ok(Json(meetings))
 }
@@ -290,5 +311,31 @@ pub(crate) async fn get(
     .await?
     .ok_or(ApiError::NotFound)?;
     let mut db = state.db.acquire().await?;
-    Ok(Json(answers::detail(&mut db, row, &user).await?))
+    Ok(Json(
+        answers::detail(&mut db, row, &user, state.clock.now()).await?,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use time::macros::datetime;
+
+    use super::is_over;
+
+    #[test]
+    fn a_meeting_is_over_at_its_end_else_when_its_day_in_paris_is() {
+        // 19:00 in Paris, ending at 21:00.
+        let starts = datetime!(2031-03-05 18:00 UTC);
+        let ends = Some(datetime!(2031-03-05 20:00 UTC));
+        for (now, timed, open_ended) in [
+            (datetime!(2031-03-05 19:59:59 UTC), false, false),
+            (datetime!(2031-03-05 20:00 UTC), true, false),
+            // The last second of the day in Paris, then midnight there.
+            (datetime!(2031-03-05 22:59:59 UTC), true, false),
+            (datetime!(2031-03-05 23:00 UTC), true, true),
+        ] {
+            assert_eq!(is_over(starts, ends, now), timed, "{now}");
+            assert_eq!(is_over(starts, None, now), open_ended, "{now}");
+        }
+    }
 }

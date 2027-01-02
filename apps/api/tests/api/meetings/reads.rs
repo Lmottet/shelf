@@ -29,6 +29,8 @@ async fn every_user_reads_a_meeting_with_every_optional_field(pool: PgPool) {
         "id": made["id"],
         "starts_at": "2031-03-05T18:00:00Z",
         "ends_at": "2031-03-05T20:00:00Z",
+        "has_started": false,
+        "is_over": false,
         "place": "Café des Arts",
         "link": "https://meet.example.test/club",
         "description": "We talk about chapter one.",
@@ -118,4 +120,19 @@ async fn an_unknown_meeting_is_not_found(pool: PgPool) {
     let unknown = format!("/meetings/{}", Uuid::now_v7());
     let (status, _) = api(&u.app, "GET", &unknown, Some(&u.ann), None).await;
     assert_eq!(status, 404);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_past_meeting_says_it_has_started_and_is_over(pool: PgPool) {
+    let u = users(pool).await;
+    for (starts_at, past) in [
+        ("1999-03-05T18:00:00Z", true),
+        ("2031-03-05T18:00:00Z", false),
+    ] {
+        let made = starting(&u, starts_at).await;
+        assert_eq!(
+            (&made["has_started"], &made["is_over"]),
+            (&json!(past), &json!(past))
+        );
+    }
 }

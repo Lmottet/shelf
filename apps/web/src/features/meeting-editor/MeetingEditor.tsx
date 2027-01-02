@@ -15,7 +15,6 @@ import { latestPress } from '@/components/feedback/latest-press';
 import { Loaded } from '@/components/feedback/Loaded';
 import { PageTitle } from '@/components/layout/PageTitle';
 import { Button } from '@/components/ui/button';
-import { byWhen } from '@/domain/meeting/meeting';
 import { useCancelMeeting, useCreateMeeting, useDeleteMeeting, useMeeting, useUpdateMeeting } from '@/domain/meeting/queries';
 import { MeetingPlace } from '@/features/meeting-view/MeetingPlace';
 import { useLanguage } from '@/libs/i18n';
@@ -82,8 +81,8 @@ function SavedMeeting({ meeting }: Readonly<{ meeting: Meeting }>) {
   // Mid-sentence, where the heading’s capital would be wrong in French.
   const namedDay = formatInstantDay(meeting.starts_at, language);
   const isCancelled = Boolean(meeting.cancelled_at);
-  const isUpcoming = byWhen([meeting], openedAt).upcoming.length > 0;
-  const hasStarted = Date.parse(meeting.starts_at) <= openedAt;
+  const isUpcoming = !meeting.is_over;
+  const hasStarted = meeting.has_started;
   const failure = latestPress(cancel, remove).error;
   const isBusy = update.isPending || cancel.isPending || remove.isPending;
 

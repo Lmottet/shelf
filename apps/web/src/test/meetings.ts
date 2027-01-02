@@ -6,9 +6,14 @@ import type { Meeting } from '@shelf/contract/model';
 import { apiUrl, aProblem, problemResponse } from './api';
 
 export function aMeeting(changes: Partial<Meeting> = {}): Meeting {
+  const startsAt = changes.starts_at ?? '2020-01-14T18:00:00Z';
+  // As the API would say of it, unless a test says otherwise.
+  const isPast = Date.parse(startsAt) <= Date.now();
   return {
+    has_started: isPast,
+    is_over: isPast,
     id: '01936f7e-0000-7000-8000-0000000000d1',
-    starts_at: '2020-01-14T18:00:00Z',
+    starts_at: startsAt,
     counts: { going: 0, not_going: 0, no_answer: 0 },
     references: [],
     going: [],
