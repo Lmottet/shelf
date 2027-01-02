@@ -9224,7 +9224,9 @@ export const getUpdateProgressEntryUrl = (id: string,
 }
 
 /**
- * Allowed on any Reading, finished ones included. The entry keeps its unit,
+ * Allowed on any Reading, finished ones included. An entry that finishing
+ * added is yours once you change its position or date: it then stays when
+ * the Reading is resumed. The entry keeps its unit,
  * whatever the Edition's Format is now. The entry's date, sent or kept, is
  * checked against the Reading as it is now: not before its start, not after
  * its finish date nor today. A position is checked against the Edition's
