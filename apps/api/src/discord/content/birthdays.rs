@@ -13,14 +13,12 @@ use super::{
     ContentWrite,
     scope::{Scope, replace_links},
 };
-use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
     extract::{Json, Path},
     ids::BirthdayId,
     state::AppState,
-    text,
 };
 
 const MAX_NAME_CHARS: usize = crate::limits::DISCORD_NAME_CHARS;
@@ -139,16 +137,8 @@ fn is_a_date(month: i16, day: i16) -> bool {
 
 impl BirthdayInput {
     fn checked(self) -> Result<Written, ApiError> {
-        let name = text::typed(&self.name, MAX_NAME_CHARS)
-            .filter(|name| !name.chars().any(char::is_control))
-            .ok_or_else(|| {
-                ApiError::Validation(format!(
-                    "name must be 1 to {MAX_NAME_CHARS} characters on one line"
-                ))
-            })?;
-        let body = text::typed(&self.body, MESSAGE_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("body must be 1 to {MESSAGE_CHARS} characters"))
-        })?;
+        let name = super::name_line(&self.name, MAX_NAME_CHARS)?;
+        let body = super::message("body", &self.body)?;
         if !is_a_date(self.month, self.day) {
             return Err(ApiError::Validation("month and day are not a date".into()));
         }

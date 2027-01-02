@@ -173,6 +173,9 @@ pub(crate) async fn of_readings(
     db: impl sqlx::PgExecutor<'_>,
     readings: &[Uuid],
 ) -> Result<HashMap<Uuid, Progress>, ApiError> {
+    if readings.is_empty() {
+        return Ok(HashMap::new());
+    }
     // The order of the entry list, so its first entry is always this one.
     let rows = sqlx::query!(
         r#"SELECT DISTINCT ON (p.reading_id)
@@ -541,7 +544,9 @@ pub(crate) struct UpdateProgressEntry {
 
 /// Edit one of your Progress entries.
 ///
-/// Allowed on any Reading, finished ones included. The entry keeps its unit,
+/// Allowed on any Reading, finished ones included. An entry that finishing
+/// added is yours once you change its position or date: it then stays when
+/// the Reading is resumed. The entry keeps its unit,
 /// whatever the Edition's Format is now. The entry's date, sent or kept, is
 /// checked against the Reading as it is now: not before its start, not after
 /// its finish date nor today. A position is checked against the Edition's
@@ -612,6 +617,15 @@ pub(crate) async fn update(
     )
     .fetch_one(&mut *tx)
     .await?;
+    // A changed entry is the owner's: a finish no longer moves or removes it.
+    if (row.position, row.logged_on) != (kept.position, kept.logged_on) {
+        sqlx::query!(
+            "DELETE FROM finish_entries WHERE entry_id = $1",
+            entry.get()
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
     tx.commit().await?;
     Ok(Json(row.answer(target.length)))
 }

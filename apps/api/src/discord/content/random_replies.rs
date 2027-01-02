@@ -10,14 +10,12 @@ use super::{
     ContentWrite,
     scope::{Scope, Shown, replace_links},
 };
-use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
     extract::{Json, Path},
     ids::RandomReplyId,
     state::AppState,
-    text,
 };
 
 /// A Random reply as the bot holds it.
@@ -104,9 +102,7 @@ struct Written {
 
 impl RandomReplyInput {
     fn checked(self) -> Result<Written, ApiError> {
-        let reply = text::typed(&self.reply, MESSAGE_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("reply must be 1 to {MESSAGE_CHARS} characters"))
-        })?;
+        let reply = super::message("reply", &self.reply)?;
         Ok(Written {
             reply,
             scope: Scope::typed(self.all_guilds, self.guild_ids)?,

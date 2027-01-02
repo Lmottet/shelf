@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      isbn13,\n                      source AS \"source: Source\",\n                      source = 'manual' AS \"is_manual!\",\n                      asin IS NOT NULL AS \"from_audible!\",\n                      admin_locked, fetched_at,\n                      bnf_retrieved_on AS \"bnf_retrieved_on: Day\"\n               FROM editions WHERE id = ANY($1)",
+  "query": "SELECT id, title, cover_url, publication_year, language,\n                      format AS \"format: Format\",\n                      page_count, chapter_count, duration_minutes,\n                      isbn13,\n                      source AS \"source: Source\",\n                      source IN ('manual', 'audible') AS \"is_manual!\",\n                      asin IS NOT NULL AS \"from_audible!\",\n                      admin_locked, fetched_at,\n                      bnf_retrieved_on AS \"bnf_retrieved_on: Day\"\n               FROM editions WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -194,5 +194,5 @@
       true
     ]
   },
-  "hash": "45191aa1824897b2ffa930d4cabaf580ee39f9da8d12d7e700b0ffebbc9d9240"
+  "hash": "95127f6431d9dd16a211b524e7cada73a3d9b799d346d06a2457fc34b6b321fc"
 }

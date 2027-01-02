@@ -79,6 +79,9 @@ pub(crate) async fn of_items(
     db: &mut sqlx::PgConnection,
     items: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<Tag>>, ApiError> {
+    if items.is_empty() {
+        return Ok(HashMap::new());
+    }
     let rows = tag_query!(
         AppliedTag,
         "SELECT it.library_item_id,",

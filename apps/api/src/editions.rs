@@ -57,6 +57,8 @@ pub enum Source {
     Google,
     Manual,
     Bnf,
+    /// Brought in from an Audible export.
+    Audible,
 }
 
 /// An Edition's descriptive metadata.
@@ -179,7 +181,7 @@ macro_rules! edition_query {
                       page_count, chapter_count, duration_minutes,
                       isbn13,
                       source AS "source: Source",
-                      source = 'manual' AS "is_manual!",
+                      source IN ('manual', 'audible') AS "is_manual!",
                       asin IS NOT NULL AS "from_audible!",
                       admin_locked, fetched_at,
                       bnf_retrieved_on AS "bnf_retrieved_on: Day"
@@ -262,6 +264,9 @@ pub(crate) async fn by_ids(
     db: &mut sqlx::PgConnection,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Edition>, ApiError> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
     let rows = edition_query!("WHERE id = ANY($1)", ids)
         .fetch_all(&mut *db)
         .await?;
@@ -840,7 +845,7 @@ pub(crate) async fn correct(
     }
     if input.isbn13.is_given() {
         let manual = sqlx::query_scalar!(
-            r#"SELECT source = 'manual' AS "manual!" FROM editions WHERE id = $1"#,
+            r#"SELECT source IN ('manual', 'audible') AS "manual!" FROM editions WHERE id = $1"#,
             id.get()
         )
         .fetch_optional(&mut *tx)
