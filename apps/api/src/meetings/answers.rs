@@ -73,20 +73,14 @@ pub(super) async fn summaries(
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
     // One statement, so the counts and `my_answer` agree.
     let mut tallies: HashMap<Uuid, (AnswerCounts, Option<bool>)> = sqlx::query!(
-        r#"SELECT m.id AS "id!",
-                  count(*) FILTER (WHERE a.going) AS "going!",
-                  count(*) FILTER (WHERE NOT a.going) AS "not_going!",
-                  count(*) FILTER (WHERE a.user_id IS NULL) AS "no_answer!",
-                  bool_or(a.going) FILTER (WHERE u.id = $2) AS mine
-           FROM unnest($1::uuid[]) AS m (id)
-           JOIN meetings meeting ON meeting.id = m.id
-           CROSS JOIN users u
-           LEFT JOIN meeting_answers a ON a.meeting_id = m.id AND a.user_id = u.id
-           WHERE a.user_id IS NOT NULL
-              OR (u.disabled_at IS NULL
-                  AND EXISTS (SELECT 1 FROM book_club_people p
-                              WHERE p.club_id = meeting.club_id AND p.user_id = u.id))
-           GROUP BY m.id"#,
+        r#"SELECT meeting_id AS "id!",
+                  count(*) FILTER (WHERE going) AS "going!",
+                  count(*) FILTER (WHERE NOT going) AS "not_going!",
+                  count(*) FILTER (WHERE going IS NULL) AS "no_answer!",
+                  bool_or(going) FILTER (WHERE user_id = $2) AS mine
+           FROM meeting_people
+           WHERE meeting_id = ANY($1)
+           GROUP BY meeting_id"#,
         &ids,
         viewer.get(),
     )
@@ -128,16 +122,12 @@ pub(super) async fn detail(
 ) -> Result<Meeting, ApiError> {
     let users = sqlx::query!(
         r#"SELECT u.id, u.display_name::text AS display_name,
-                  a.going AS "going?", a.set_by_admin AS "set_by_admin?"
-           FROM users u
-           LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
-           WHERE a.user_id IS NOT NULL
-              OR (u.disabled_at IS NULL
-                  AND EXISTS (SELECT 1 FROM book_club_people p
-                              WHERE p.club_id = $2 AND p.user_id = u.id))
+                  p.going AS "going?", p.set_by_admin AS "set_by_admin?"
+           FROM meeting_people p
+           JOIN users u ON u.id = p.user_id
+           WHERE p.meeting_id = $1
            ORDER BY u.display_name, u.id"#,
         row.id,
-        row.club_id,
     )
     .fetch_all(&mut *db)
     .await?;
@@ -235,14 +225,8 @@ pub(super) async fn users_answering(
     going: Option<bool>,
 ) -> Result<Vec<UserId>, ApiError> {
     let users = sqlx::query_scalar!(
-        r#"SELECT u.id AS "id!" FROM users u
-         LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1
-         WHERE a.going IS NOT DISTINCT FROM $2
-           AND (a.user_id IS NOT NULL
-                OR (u.disabled_at IS NULL
-                    AND EXISTS (SELECT 1 FROM book_club_people p
-                                JOIN meetings m ON m.club_id = p.club_id
-                                WHERE m.id = $1 AND p.user_id = u.id)))"#,
+        r#"SELECT user_id AS "id!" FROM meeting_people
+           WHERE meeting_id = $1 AND going IS NOT DISTINCT FROM $2"#,
         meeting,
         going,
     )
