@@ -20,6 +20,7 @@
 //! Removing a User keeps it: them, then (a trigger) their items and the Loans
 //! on those or naming them, each set in id order.
 
+mod change;
 pub(crate) mod open;
 
 use std::collections::HashMap;
@@ -31,6 +32,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use self::change::{Asked, Item, Stored};
 use crate::{
     auth::AuthUser,
     day::Day,
@@ -273,29 +275,6 @@ fn edition_of(editions: &HashMap<Uuid, Edition>, id: Uuid) -> Result<Edition, Ap
         .get(&id)
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("item refers to a missing Edition").into())
-}
-
-/// What a Loan holds that a change to it depends on.
-struct Stored {
-    direction: LoanDirection,
-    borrower_id: Option<UserId>,
-    borrower_item_id: Option<LibraryItemId>,
-    counterparty_name: Option<String>,
-    started_on: Option<Day>,
-    returned_on: Option<Day>,
-}
-
-impl Stored {
-    /// Put the Loan in `with`'s name. The linked item stays only with the same
-    /// borrower.
-    fn name_counterparty(&mut self, with: Counterparty) {
-        let (borrower, name) = with.into_parts();
-        if borrower != self.borrower_id {
-            self.borrower_item_id = None;
-        }
-        self.borrower_id = borrower;
-        self.counterparty_name = name;
-    }
 }
 
 /// The Loan `user` lent or was lent, locked until the transaction ends.
@@ -827,29 +806,6 @@ pub(crate) struct UpdateLoan {
     returned_on: Patch<Day>,
 }
 
-/// The start and return dates a change leaves the Loan with, if they fit.
-fn changed_dates(
-    started_on: Patch<Day>,
-    returned_on: Patch<Day>,
-    current: &Stored,
-    today: Day,
-) -> Result<(Option<Day>, Option<Day>), ApiError> {
-    check_start(started_on.as_value().copied(), today)?;
-    let given_return = returned_on.as_value().copied();
-    let started = started_on.or(current.started_on);
-    let returned = returned_on.or(current.returned_on);
-    if let Some(given) = given_return {
-        check_return(started, given, today)?;
-    } else if let (Some(s), Some(r)) = (started, returned)
-        && r < s
-    {
-        return Err(ApiError::Validation(
-            "started_on cannot be after returned_on".into(),
-        ));
-    }
-    Ok((started, returned))
-}
-
 /// Edit a Loan you lent or were lent.
 ///
 /// Its direction and item never change. Either of its two Users corrects its
@@ -929,30 +885,24 @@ pub(crate) async fn update_loan(
     let (ownership, _) = lock_items(&mut tx, (lender, item), linked).await?;
     let current = lock_loan(&mut tx, user.id, id).await?;
 
+    let reopens = current.reopened_by(&input.returned_on);
+    let facts = Item {
+        ownership,
+        // The Loan being reopened is still returned, so any open one is another.
+        has_open_loan: reopens && open::on_item(&mut tx, item).await?,
+    };
+    let asked = Asked {
+        with,
+        started_on: input.started_on,
+        returned_on: input.returned_on,
+    };
     let today = Day(state.clock.today_in_paris());
-    let (started, returned) = changed_dates(input.started_on, input.returned_on, &current, today)?;
-    let reopens = current.returned_on.is_some() && returned.is_none();
-    if reopens && LoanDirection::of(ownership) != Some(current.direction) {
-        return Err(ApiError::LOAN_NEEDS_OWNERSHIP);
-    }
-    // The Loan being reopened is still returned, so any open one is another.
-    if reopens && open::on_item(&mut tx, item).await? {
-        return Err(ApiError::LOAN_OPEN);
-    }
-    let mut next = current;
-    if let Some(with) = with {
-        next.name_counterparty(with);
-    }
-    check_direction(next.direction, next.borrower_id.is_some())?;
+    let mut next = change::apply(current, asked, facts, today)?;
     if reopens
         && let (Some(borrower), Some(theirs)) = (next.borrower_id, next.borrower_item_id)
-        && let Some(refusal) = why_unlink(&mut tx, borrower, theirs).await?
+        && let Some(why) = why_unlink(&mut tx, borrower, theirs).await?
     {
-        if by_borrower {
-            return Err(refusal);
-        }
-        // Never refused: the lender is not told what the borrower did.
-        next.borrower_item_id = None;
+        next.unlink(why, by_borrower)?;
     }
     sqlx::query!(
         "UPDATE loans
@@ -963,8 +913,8 @@ pub(crate) async fn update_loan(
         next.borrower_id.map(UserId::get),
         next.counterparty_name,
         next.borrower_item_id.map(LibraryItemId::get),
-        started as Option<Day>,
-        returned as Option<Day>,
+        next.started_on as Option<Day>,
+        next.returned_on as Option<Day>,
         state.clock.now(),
         user.id.get(),
     )
