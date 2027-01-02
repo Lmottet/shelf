@@ -23,7 +23,7 @@ import { Covers } from './Covers';
 import { ExportPicker } from './ExportPicker';
 import { ImportResult } from './ImportResult';
 import { Progress } from './Progress';
-import { reviewOf } from './review';
+import { chosenOf, NO_CHOICES, rowsOf } from './review';
 import { ReviewList } from './ReviewList';
 
 /** Bring the books of an Audible data export into your Library, after looking them over. */
@@ -31,11 +31,7 @@ export function ImportPage() {
   const { t } = useTranslation(['importAudible', 'errors']);
   const [books, setBooks] = useState<AudibleBook[]>([]);
   const [known, setKnown] = useState<KnownBook[]>([]);
-  /** What the User ticked or unticked, by ASIN. */
-  const [ticks, setTicks] = useState<Record<string, boolean>>({});
-  const [declined, setDeclined] = useState<readonly string[]>([]);
-  /** The ASINs of those to bring in with no dates. */
-  const [undated, setUndated] = useState<readonly string[]>([]);
+  const [choices, setChoices] = useState(NO_CHOICES);
   const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState<'notExport' | 'missingColumn' | 'nothing' | null>(null);
   const [done, setDone] = useState(0);
@@ -52,9 +48,7 @@ export function ImportPage() {
     // One still running goes on: its books are added already.
     if (!covers.search.isPending) covers.search.reset();
     setKnown([]);
-    setTicks({});
-    setDeclined([]);
-    setUndated([]);
+    setChoices(NO_CHOICES);
     setFileName(file.name);
     try {
       const found = await readExport(file);
@@ -70,19 +64,12 @@ export function ImportPage() {
     }
   };
 
-  // Only those looked up have something to show.
-  const rows = books.slice(0, known.length).map((read, index) => {
-    const one = known[index] ?? { toRead: [] };
-    const review = reviewOf(read, one, declined.includes(read.asin));
-    const isUndated = review.canDropDates && undated.includes(read.asin);
-    const book = isUndated ? { ...read, passes: [{}] } : read;
-    const isTaken = review.state === 'open' && (ticks[book.asin] ?? book.isBought);
-    const hasDates = review.canDropDates && read.passes.some((pass) => pass.finished_on !== undefined);
-    return { book, known: one, review, isTaken, isUndated, hasDates };
-  });
-  const chosen: ChosenBook[] = rows
-    .filter((row) => row.isTaken)
-    .map((row) => ({ book: row.book, editionId: row.review.isSame ? row.known.suggestion?.id : undefined }));
+  const rows = rowsOf(books, known, choices);
+  const chosen = chosenOf(rows);
+  /** Keeps a book in a list of the choices, or takes it off. */
+  const listed = (list: 'declined' | 'undated', asin: string, isOn: boolean) => {
+    setChoices((held) => ({ ...held, [list]: isOn ? [...held[list], asin] : held[list].filter((other) => other !== asin) }));
+  };
 
   const start = (which: ChosenBook[]) => {
     setDone(0);
@@ -168,17 +155,17 @@ export function ImportPage() {
             rows={rows}
             total={books.length}
             onTake={(asins, isTaken) => {
-              setTicks((held) => ({ ...held, ...Object.fromEntries(asins.map((asin) => [asin, isTaken])) }));
+              setChoices((held) => ({ ...held, ticks: { ...held.ticks, ...Object.fromEntries(asins.map((asin) => [asin, isTaken])) } }));
             }}
             onChange={(book) => {
               // The dates taken off are kept here, to put back.
               setBooks((held) => held.map((other) => (other.asin === book.asin ? { ...book, passes: other.passes } : other)));
             }}
             onDates={(asin, isKept) => {
-              setUndated((held) => (isKept ? held.filter((other) => other !== asin) : [...held, asin]));
+              listed('undated', asin, !isKept);
             }}
             onSame={(asin, isSame) => {
-              setDeclined((held) => (isSame ? held.filter((other) => other !== asin) : [...held, asin]));
+              listed('declined', asin, !isSame);
             }}
           />
           {/* Above the tab bar, which covers the foot of the page on a phone. */}
