@@ -70,7 +70,7 @@ pub(crate) async fn lookalikes(
 ) -> Result<Json<Vec<Vec<Counted>>>, ApiError> {
     let rows = sqlx::query!(
         r#"WITH keyed AS (
-             SELECT id, name, regexp_replace(match_key, '[ .]', '', 'g') AS key FROM authors
+             SELECT id, name, author_key(match_key) AS key FROM authors
            )
            SELECT k.key AS "key!", k.id, k.name,
                   (SELECT count(*) FROM edition_authors ea WHERE ea.author_id = k.id)::int AS "books!"

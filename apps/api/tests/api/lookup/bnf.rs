@@ -913,9 +913,14 @@ async fn the_bnfs_series_joins_the_series_of_that_name(pool: PgPool) {
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn a_name_two_series_bear_joins_the_oldest(pool: PgPool) {
     let w = users(pool).await;
-    create_series(&w, &w.ann, "Le seigneur des anneaux").await;
+    // Only a rename gives two Series one name: creating it again answers the first.
+    let later = create_series(&w, &w.ann, "Un autre").await;
     a_day_ago(&w);
     let oldest = create_series(&w, &w.ann, "Le seigneur des anneaux").await;
+    let path = format!("/series/{later}");
+    let body = json!({ "name": "Le seigneur des anneaux" });
+    let (status, _) = api(&w.app, "PATCH", &path, Some(&w.ann), Some(body)).await;
+    assert_eq!(status, 200);
 
     let edition = scan_bnf_only(&w, RING, RING_RECORD).await;
 

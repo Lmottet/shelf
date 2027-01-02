@@ -41,11 +41,17 @@ async fn manual_edition(u: &Users, token: &str) -> String {
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
-async fn creating_a_series_is_never_blocked_by_its_name(pool: PgPool) {
+async fn a_series_name_that_is_taken_answers_the_series_that_has_it(pool: PgPool) {
     let u = users(pool).await;
-    let first = create_series(&u, &u.ann, "Cycle").await;
-    let second = create_series(&u, &u.bob, "Cycle").await;
-    assert_ne!(first, second);
+    let first = create_series(&u, &u.ann, "Le Cycle d'Été").await;
+    let body = json!({ "name": "  le cycle  d'ete " });
+    let (status, found) = api(&u.app, "POST", "/series", Some(&u.bob), Some(body)).await;
+    assert_eq!(
+        (status, &found["id"], &found["name"]),
+        (200, &json!(first), &json!("Le Cycle d'Été"))
+    );
+    // Looser likenesses are only for an Admin to merge.
+    assert_ne!(create_series(&u, &u.ann, "Cycle d'Été").await, first);
 
     let blank = json!({ "name": " \u{a0} " });
     let (status, _) = api(&u.app, "POST", "/series", Some(&u.ann), Some(blank)).await;
@@ -571,8 +577,9 @@ async fn a_merge_keeps_the_open_library_key_only_when_the_survivor_has_none(pool
         (None, Some("OL4L"), Some("OL4L")),
         (None, None, None),
     ] {
-        let from = keyed("From", from_key).await;
-        let into = keyed("Into", into_key).await;
+        // A name of their own, or the last round's survivor would be answered.
+        let from = keyed(&format!("From {from_key:?} {into_key:?}"), from_key).await;
+        let into = keyed(&format!("Into {from_key:?} {into_key:?}"), into_key).await;
         let (status, body) = merge(&u, Some(&u.admin), &from, &into).await;
         assert_eq!(status, 200, "{body}");
         assert_eq!(key_of(&into).await.as_deref(), kept);

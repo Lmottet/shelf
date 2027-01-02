@@ -9,6 +9,6 @@
  * What a Series is to be called.
  */
 export interface SeriesName {
-  /** Not blank, at most 500 characters. Another Series may already have it. */
+  /** Not blank, at most 500 characters. */
   name: string;
 }

@@ -9,7 +9,6 @@ import { patchCached } from '@/libs/cache';
 import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
-import { fold } from '@/utils/fold';
 
 /** The Authors whose name holds the text. Blank asks nothing: the API refuses it. */
 export function useAuthorSearch(text: string) {
@@ -20,24 +19,6 @@ export function useAuthorSearch(text: string) {
     enabled: text !== '',
     placeholderData: keepPreviousData,
   });
-}
-
-/** A name as compared: accents, case and spacing aside. */
-const comparable = (name: string) => fold(name).trim().replaceAll(/\s+/g, ' ');
-
-/**
- * The Authors as a save sends them: a name typed that an Author already has is that Author, so that
- * they are not created twice. Asked at the save, whatever the suggestions had answered by then.
- */
-export function knownAuthors<Input extends { id: string } | { name: string }>(authors: readonly Input[]) {
-  return Promise.all(
-    authors.map(async (author) => {
-      if (!('name' in author)) return author;
-      const found = await unwrap(searchAuthors({ q: author.name }));
-      const same = found.find((other) => comparable(other.name) === comparable(author.name));
-      return same ? { id: same.id } : author;
-    }),
-  );
 }
 
 const authorQuery = (id: string) => ({
