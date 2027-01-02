@@ -18,9 +18,9 @@ use tokio::sync::Mutex;
 use url::Url;
 
 use crate::{
-    capped::{self, Unread},
     clock::Clock,
     config::Config,
+    remote::{self, Unanswered, Unread},
 };
 
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -133,15 +133,11 @@ impl std::fmt::Debug for GoogleSignIn {
 
 impl GoogleSignIn {
     pub fn new(config: &Config, clock: Clock) -> Self {
-        #[allow(
-            clippy::expect_used,
-            reason = "the builder fails only if TLS cannot start"
-        )]
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(std::time::Duration::from_secs(5))
-            .build()
-            .expect("static reqwest client configuration");
+        let http = remote::client(
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(5)),
+        );
         #[allow(
             clippy::expect_used,
             reason = "Config accepts only http(s) URLs with a host"
@@ -228,18 +224,15 @@ impl GoogleSignIn {
     }
 
     async fn fetch_jwks(&self) -> Result<JwkSet, Refusal> {
-        let res = self
-            .http
-            .get(self.jwks_url.clone())
-            .send()
+        let res = remote::send(self.http.get(self.jwks_url.clone()))
             .await
-            .map_err(|e| unreachable("signing keys", e))?;
+            .map_err(|e| unreachable("signing keys", &e))?;
         if !res.status().is_success() {
             let status = res.status().as_u16();
             tracing::warn!(status, "Google refused the signing keys request");
             return Err(Refusal::GoogleUnavailable);
         }
-        let body = capped::read(res)
+        let body = remote::read(res, remote::ANSWER_BYTES)
             .await
             .map_err(|e| unread("signing keys", e))?;
         serde_json::from_slice(&body).map_err(|error| {
@@ -313,20 +306,17 @@ impl GoogleSignIn {
 
     /// Exchange the authorization code (with the PKCE verifier) for an ID token.
     async fn exchange_code(&self, code: &str, pkce_verifier: &str) -> Result<String, Refusal> {
-        let res = self
-            .http
-            .post(self.token_url.clone())
-            .form(&[
-                ("grant_type", "authorization_code"),
-                ("code", code),
-                ("redirect_uri", self.redirect_uri.as_str()),
-                ("client_id", self.client_id.as_str()),
-                ("client_secret", self.client_secret.expose_secret()),
-                ("code_verifier", pkce_verifier),
-            ])
-            .send()
+        let request = self.http.post(self.token_url.clone()).form(&[
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", self.redirect_uri.as_str()),
+            ("client_id", self.client_id.as_str()),
+            ("client_secret", self.client_secret.expose_secret()),
+            ("code_verifier", pkce_verifier),
+        ]);
+        let res = remote::send(request)
             .await
-            .map_err(|e| unreachable("code exchange", e))?;
+            .map_err(|e| unreachable("code exchange", &e))?;
         let status = res.status();
         // 401 is Google not knowing our client: no sign-in can work.
         if status == reqwest::StatusCode::UNAUTHORIZED {
@@ -342,7 +332,7 @@ impl GoogleSignIn {
         if !status.is_success() {
             return Err(Refusal::ExchangeFailed);
         }
-        let body = capped::read(res)
+        let body = remote::read(res, remote::ANSWER_BYTES)
             .await
             .map_err(|e| unread("code exchange", e))?;
         // The parser's error is not logged: it may quote the tokens.
@@ -353,15 +343,15 @@ impl GoogleSignIn {
 }
 
 /// A call Google did not answer, or not with what was asked.
-fn unreachable(call: &'static str, error: reqwest::Error) -> Refusal {
-    tracing::warn!(call, error = %error.without_url(), "Google could not be reached");
+fn unreachable(call: &'static str, error: &Unanswered) -> Refusal {
+    tracing::warn!(call, %error, "Google could not be reached");
     Refusal::GoogleUnavailable
 }
 
 /// An answer of Google's that was not read whole.
 fn unread(call: &'static str, why: Unread) -> Refusal {
     match why {
-        Unread::Failed(error) => unreachable(call, error),
+        Unread::Failed(error) => unreachable(call, &error),
         Unread::TooLarge => {
             tracing::warn!(call, "Google's answer is too large");
             Refusal::GoogleUnavailable

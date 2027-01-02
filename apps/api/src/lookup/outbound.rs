@@ -9,7 +9,7 @@ use tokio::{sync::Mutex, time::Instant};
 use url::Url;
 
 use super::Answer;
-use crate::capped::{self, Unread};
+use crate::remote::{self, Unread};
 
 /// Hands out call slots at least `interval` apart, first come first served.
 ///
@@ -58,22 +58,18 @@ impl Outbound {
     ) -> Self {
         let provider = base.host_str().unwrap_or_default().to_owned();
         let host = base.host_str().map(str::to_owned);
-        #[allow(
-            clippy::expect_used,
-            reason = "the builder fails only if TLS cannot start"
-        )]
-        let client = reqwest::Client::builder()
-            .user_agent(user_agent)
-            .timeout(timeout)
-            .redirect(Policy::custom(move |attempt| {
-                if attempt.previous().len() < 3 && attempt.url().host_str() == host.as_deref() {
-                    attempt.follow()
-                } else {
-                    attempt.stop()
-                }
-            }))
-            .build()
-            .expect("static reqwest client configuration");
+        let client = remote::client(
+            reqwest::Client::builder()
+                .user_agent(user_agent)
+                .timeout(timeout)
+                .redirect(Policy::custom(move |attempt| {
+                    if attempt.previous().len() < 3 && attempt.url().host_str() == host.as_deref() {
+                        attempt.follow()
+                    } else {
+                        attempt.stop()
+                    }
+                })),
+        );
         Self {
             client,
             provider,
@@ -125,10 +121,10 @@ impl Outbound {
     pub(super) async fn get_bytes(&self, url: Url) -> Answer<(Vec<u8>, Option<Duration>)> {
         for attempt in 0..2 {
             self.limiter.acquire().await;
-            let res = match self.client.get(url.clone()).send().await {
+            let res = match remote::send(self.client.get(url.clone())).await {
                 Ok(res) => res,
                 Err(e) => {
-                    tracing::warn!(error = %e.without_url(), "provider call failed");
+                    tracing::warn!(error = %e, "provider call failed");
                     return Answer::Unavailable;
                 }
             };
@@ -158,14 +154,14 @@ impl Outbound {
                 .get(reqwest::header::CACHE_CONTROL)
                 .and_then(|v| v.to_str().ok())
                 .and_then(max_age);
-            return match capped::read(res).await {
+            return match remote::read(res, remote::ANSWER_BYTES).await {
                 Ok(body) => Answer::Known((body, max_age)),
                 Err(Unread::TooLarge) => {
                     tracing::warn!("provider body too large");
                     Answer::Unavailable
                 }
                 Err(Unread::Failed(e)) => {
-                    tracing::warn!(error = %e.without_url(), "provider body read failed");
+                    tracing::warn!(error = %e, "provider body read failed");
                     Answer::Unavailable
                 }
             };
