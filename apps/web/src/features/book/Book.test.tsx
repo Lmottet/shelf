@@ -14,7 +14,6 @@ import {
   getGetEditionUrl,
   getGetRunningSittingUrl,
   getListBorrowedLoansUrl,
-  getListItemLoansUrl,
   getListItemQuotesUrl,
   getListLibraryItemLoansUrl,
   getListLibraryItemQuotesUrl,
@@ -31,10 +30,10 @@ import {
   getUpdateReadingUrl,
   getViewLibraryUrl,
   type EditionHolders,
+  type ItemLoan,
   type NewQuote,
   type NewReading,
   type OwnLibraryItem,
-  type OwnLoan,
   type Quote,
   type UpdateItem,
   type UpdateReading,
@@ -42,6 +41,7 @@ import {
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
 import { anItem, aQuote, aReading, fakeLibrary } from '@/test/library';
+import { itemLoansUrl } from '@/test/member-library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -58,11 +58,17 @@ function reads(item: OwnLibraryItem, { quotes = [], holders = nobody }: { quotes
     get(getGetEditionUrl(item.edition.id), () => HttpResponse.json(item.edition)),
     get(getGetEditionHoldersUrl(item.edition.id), () => HttpResponse.json(holders)),
     get(getListItemQuotesUrl(item.id), () => HttpResponse.json(quotes)),
-    get(getListItemLoansUrl(item.id), () => HttpResponse.json([])),
+    get(itemLoansUrl(item.id), () => HttpResponse.json([])),
     get(getListBorrowedLoansUrl(), () => HttpResponse.json([])),
     get(getListReadingsUrl(item.id), () => HttpResponse.json(item.current_reading ? [aReading(item)] : [])),
   );
 }
+
+/** A Loan a member recorded having lent you, as the read of your item shows it. */
+const fromMember = (item: OwnLibraryItem, changes: Partial<ItemLoan> = {}) =>
+  get(itemLoansUrl(item.id), () =>
+    HttpResponse.json([{ id: 'loan-1', is_own: false, direction: 'received', user: { id: 'u2', display_name: 'Lou' }, ...changes }]),
+  );
 
 const open = (item: OwnLibraryItem, search = '') => renderApp(`/books/${item.edition.id}${search}`, en);
 
@@ -274,7 +280,10 @@ describe('A book', () => {
     fakeLibrary(item);
     reads(item);
     const loan = { id: 'loan-1', edition: item.edition, lender: { id: 'u2', display_name: 'Lou' }, borrowed_item_id: item.id };
-    server.use(get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])));
+    server.use(
+      get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])),
+      fromMember(item),
+    );
     const { user } = open(item);
 
     await screen.findByRole('button', { name: 'Start Kindred' });
@@ -432,7 +441,10 @@ describe('A book', () => {
       borrowed_item_id: item.id,
       returned_on: '2026-01-20',
     };
-    server.use(get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])));
+    server.use(
+      get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])),
+      fromMember(item, { returned_on: '2026-01-20' }),
+    );
     open(item);
 
     expect(await screen.findByText(/Lou/)).toBeVisible();
@@ -697,18 +709,11 @@ describe('What a book page does with what was typed', () => {
 
   it('keeps a typed name as typed, even when a member has the same one', async () => {
     const item = anItem('Kindred');
-    const loan: OwnLoan = {
-      id: 'loan-1',
-      library_item_id: item.id,
-      edition: item.edition,
-      direction: 'lent',
-      name: 'Grace',
-      created_at: item.created_at,
-    };
+    const loan: ItemLoan = { id: 'loan-1', is_own: true, direction: 'lent', name: 'Grace' };
     fakeLibrary(item);
     reads(item);
     server.use(
-      get(getListItemLoansUrl(item.id), () => HttpResponse.json([loan])),
+      get(itemLoansUrl(item.id), () => HttpResponse.json([loan])),
       get(getListUserNamesUrl(), () => HttpResponse.json([{ id: 'u-2', display_name: 'Grace' }])),
     );
     const { user } = open(item);
@@ -722,18 +727,11 @@ describe('What a book page does with what was typed', () => {
 
   it('refuses a return after today', async () => {
     const item = anItem('Kindred');
-    const loan: OwnLoan = {
-      id: 'loan-1',
-      library_item_id: item.id,
-      edition: item.edition,
-      direction: 'lent',
-      name: 'Lou',
-      created_at: item.created_at,
-    };
+    const loan: ItemLoan = { id: 'loan-1', is_own: true, direction: 'lent', name: 'Lou' };
     fakeLibrary(item);
     reads(item);
     server.use(
-      get(getListItemLoansUrl(item.id), () => HttpResponse.json([loan])),
+      get(itemLoansUrl(item.id), () => HttpResponse.json([loan])),
       get(getListUserNamesUrl(), () => HttpResponse.json([])),
     );
     const { user } = open(item);

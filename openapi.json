@@ -22601,6 +22601,7 @@
         "description": "A Loan on an item of any Library, as a viewer sees it. The Edition is the\nitem's.",
         "required": [
           "id",
+          "is_own",
           "direction"
         ],
         "properties": {
@@ -22611,6 +22612,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_own": {
+            "type": "boolean",
+            "description": "It is one of your own Loans, recorded on an item of yours whichever of\nyou entered it: you say who it is with, and it goes with your item."
           },
           "name": {
             "type": [

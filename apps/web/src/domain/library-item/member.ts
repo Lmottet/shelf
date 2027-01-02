@@ -22,13 +22,15 @@ import { badgeSubjects, finishedSubjects, itemSubjects, quoteSubjects, statsSubj
 
 // Someone else's copy, read-only.
 
+export const librariesQuery = {
+  meta: { shows: ['user'] as const },
+  queryKey: memberLibraryKeys.list(),
+  queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listLibraries({ signal })),
+};
+
 /** Every member's Library, yours included. */
 export function useLibraries() {
-  return useQuery({
-    meta: { shows: ['user'] },
-    queryKey: memberLibraryKeys.list(),
-    queryFn: ({ signal }) => unwrap(listLibraries({ signal })),
-  });
+  return useQuery(librariesQuery);
 }
 
 /** What the others are reading, the most recently active first. */

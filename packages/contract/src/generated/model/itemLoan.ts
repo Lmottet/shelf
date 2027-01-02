@@ -16,6 +16,11 @@ export interface ItemLoan {
   direction: LoanDirection;
   id: string;
   /**
+     * It is one of your own Loans, recorded on an item of yours whichever of
+     * you entered it: you say who it is with, and it goes with your item.
+     */
+  is_own: boolean;
+  /**
      * The name of someone outside the app, as the item's owner typed it, or
      * the last display name of a borrower who has since been removed.
      * @nullable

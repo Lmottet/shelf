@@ -1088,9 +1088,10 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
     let body = json!({ "name": "Aunt Jo", "started_on": "2026-03-01" });
     let second = lend(&u, &u.ann, &owned, body).await;
 
-    let want = json!([
+    let mut want = json!([
         {
             "id": second,
+            "is_own": false,
             "direction": "lent",
             "user": null,
             "name": "Aunt Jo",
@@ -1099,6 +1100,7 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
         },
         {
             "id": first,
+            "is_own": false,
             "direction": "lent",
             "user": { "id": bob, "display_name": "Bob" },
             "name": null,
@@ -1106,12 +1108,20 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
             "returned_on": "2026-03-10",
         },
     ]);
-    for viewer in [&u.bob, &u.admin, &u.ann] {
+    for viewer in [&u.bob, &u.admin] {
         assert_eq!(
             viewed(&u, Some(viewer), &library, &owned).await,
             (200, want.clone())
         );
     }
+    // Its owner recorded them, and so may correct them.
+    for loan in want.as_array_mut().unwrap() {
+        loan["is_own"] = json!(true);
+    }
+    assert_eq!(
+        viewed(&u, Some(&u.ann), &library, &owned).await,
+        (200, want)
+    );
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
@@ -1128,6 +1138,7 @@ async fn a_member_reads_who_a_borrowed_item_came_from(pool: PgPool) {
     let item = take(&u, &u.bob, &linked).await;
     let from_ann = json!({
         "id": linked,
+        "is_own": false,
         "direction": "received",
         "user": { "id": ann, "display_name": "Ann" },
         "name": null,
@@ -1148,6 +1159,27 @@ async fn a_member_reads_who_a_borrowed_item_came_from(pool: PgPool) {
     assert_eq!(loans[0]["user"], Value::Null);
     assert_eq!(loans[1]["id"], linked.as_str());
     assert_eq!(loans[1]["user"]["id"], ann.as_str());
+
+    // The item's owner reads both: only the one from outside the app is theirs.
+    let (status, loans) = viewed(&u, Some(&u.bob), &library, &item).await;
+    assert_eq!(status, 200, "{loans}");
+    assert_eq!(loans[0]["is_own"], true);
+    assert_eq!(loans[1]["is_own"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_loan_its_borrower_entered_is_still_the_lenders(pool: PgPool) {
+    let u = users(pool).await;
+    let (ann, _, _, item) = bob_has_anns_book(&u).await;
+    let library = library_id(&u, &u.bob).await;
+    let (status, made) = record(&u, &item, &ann).await;
+    assert_eq!(status, 201, "{made}");
+
+    for (viewer, is_own) in [(&u.bob, false), (&u.ann, true)] {
+        let (status, loans) = viewed(&u, Some(viewer), &library, &item).await;
+        assert_eq!(status, 200, "{loans}");
+        assert_eq!(loans[0]["is_own"], is_own, "{loans}");
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

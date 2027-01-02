@@ -7,7 +7,6 @@ import {
   getGetEditionHoldersUrl,
   getGetEditionUrl,
   getListBorrowedLoansUrl,
-  getListItemLoansUrl,
   getListItemQuotesUrl,
   getListReadingsUrl,
   getListSittingsUrl,
@@ -20,6 +19,7 @@ import {
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
 import { anItem, aReading, fakeLibrary } from '@/test/library';
+import { itemLoansUrl } from '@/test/member-library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -37,7 +37,7 @@ function reads(item: OwnLibraryItem, holders = nobody) {
     get(getGetEditionUrl(item.edition.id), () => HttpResponse.json(item.edition)),
     get(getGetEditionHoldersUrl(item.edition.id), () => HttpResponse.json(holders)),
     get(getListItemQuotesUrl(item.id), () => HttpResponse.json([])),
-    get(getListItemLoansUrl(item.id), () => HttpResponse.json([])),
+    get(itemLoansUrl(item.id), () => HttpResponse.json([])),
     get(getListBorrowedLoansUrl(), () => HttpResponse.json([])),
     get(getListReadingsUrl(item.id), () => HttpResponse.json([aReading(item)])),
   );

@@ -9,7 +9,6 @@ import {
   getCreateEditionUrl,
   getGetEditionHoldersUrl,
   getListBorrowedLoansUrl,
-  getListItemLoansUrl,
   getLookupIsbnUrl,
   getSearchAuthorsUrl,
   getSearchEditionsUrl,
@@ -20,6 +19,7 @@ import type { BorrowedLoan, Edition, LookupResult, Ownership, OwnLibraryItem } f
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
 import { anItem, fakeLibrary } from '@/test/library';
+import { itemLoansUrl } from '@/test/member-library';
 import { renderApp } from '@/test/render-app';
 import { server } from '@/test/server';
 
@@ -525,12 +525,13 @@ describe('a borrowed add refused because the book is already borrowed', () => {
   const edition = anEdition();
   const item: OwnLibraryItem = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
   const aMember = { id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' }, borrowed_item_id: item.id };
-  const byName = { id: 'loan-2', direction: 'received', name: 'Ana' };
+  const byName = { id: 'loan-2', is_own: true, direction: 'received', name: 'Ana' };
+  const byMember = { id: 'loan-1', is_own: false, direction: 'received', user: aMember.lender };
 
-  const urlItemLoans = apiUrl(getListItemLoansUrl(item.id));
+  const urlItemLoans = apiUrl(itemLoansUrl(item.id));
 
   it.each([
-    ['a member recorded its Loan', [aMember], [], []],
+    ['a member recorded its Loan', [aMember], [byMember], []],
     ['you recorded its Loan yourself', [], [byName], []],
     ['no Loan is recorded', [], [], ['Lou']],
   ])('when %s', async (_case, theirs, yours, recorded) => {

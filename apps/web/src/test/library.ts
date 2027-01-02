@@ -1,8 +1,8 @@
 import { http, HttpResponse } from 'msw';
 
 import {
-  getListItemLoansUrl,
   getListItemQuotesUrl,
+  getListLibrariesUrl,
   getListLibraryItemsUrl,
   type Format,
   type Ownership,
@@ -13,6 +13,7 @@ import {
 } from '@shelf/contract';
 
 import { aMe, apiUrl, meHandler } from './api';
+import { aLibrary, itemLoansUrl, ownLibraryId } from './member-library';
 import { server } from './server';
 
 interface ItemOptions {
@@ -82,11 +83,16 @@ export function itemsHandler(items: () => OwnLibraryItem[] = () => []) {
 }
 
 /** The library of a User reading in English, held in memory: change `items` to change what it answers. */
+const ownLibrary = aLibrary('Ada', { id: ownLibraryId, is_own: true });
+/** The list that says which Library is yours. */
+const ownLibrariesHandler = http.get(apiUrl(getListLibrariesUrl()), () => HttpResponse.json([ownLibrary]));
+
 export function fakeLibrary(...items: OwnLibraryItem[]) {
   const held = { items };
   server.use(
     meHandler(aMe({ language: 'en' })),
     itemsHandler(() => held.items),
+    ownLibrariesHandler,
   );
   return held;
 }
@@ -94,6 +100,6 @@ export function fakeLibrary(...items: OwnLibraryItem[]) {
 /** No Quote and no Loan, unless some Quotes are given. */
 export function quotesAndLoans(book: OwnLibraryItem, quotes: Quote[] = []) {
   const quotesUrl = apiUrl(getListItemQuotesUrl(book.id));
-  const loansUrl = apiUrl(getListItemLoansUrl(book.id));
+  const loansUrl = apiUrl(itemLoansUrl(book.id));
   return [http.get(quotesUrl, () => HttpResponse.json(quotes)), http.get(loansUrl, () => HttpResponse.json([]))];
 }

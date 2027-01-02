@@ -4,8 +4,6 @@ import {
   addLibraryItem,
   getOwnLibraryBadges,
   getOwnLibraryStats,
-  listBorrowedLoans,
-  listItemLoans,
   listItemQuotes,
   listLibraryItems,
   listOwnFinishedReadings,
@@ -19,6 +17,7 @@ import { libraryKeys, ownItemsQueryOptions } from '@shelf/shared';
 import { unwrap } from '@/libs/api';
 import { patchCached } from '@/libs/cache';
 
+import { itemLoansQuery } from '../loan/queries';
 import { entryAddition, itemChange, readingAddition, readingChange } from './calls';
 import { today } from './item';
 import { ofYear } from './of-year';
@@ -177,21 +176,25 @@ export function useRemoveItem(item: OwnLibraryItem, then: () => void) {
  * recorded it. All of it read now, at the press: another device may have added to the item.
  */
 export function useFindLosses(item: OwnLibraryItem) {
+  const queryClient = useQueryClient();
   const readItems = useReadOwnItems();
   return async () => {
-    const [items, quotes, loans] = await Promise.all([readItems(), unwrap(listItemQuotes(item.id)), unwrap(listItemLoans(item.id))]);
+    const [items, quotes, loans] = await Promise.all([
+      readItems(),
+      unwrap(listItemQuotes(item.id)),
+      queryClient.query({ ...itemLoansQuery(item.id), staleTime: 0 }),
+    ]);
     const now = items.find((held) => held.id === item.id) ?? item;
-    // A Loan its lender recorded is theirs and stays: it is only said to be open.
-    const theirs = now.ownership === 'borrowed' ? await unwrap(listBorrowedLoans()) : [];
     const losses = [
       now.rating ? ('rating' as const) : null,
       now.notes ? ('notes' as const) : null,
       now.tags.length > 0 ? ('tags' as const) : null,
       now.reading_status === 'not_started' ? null : ('readings' as const),
       quotes.length > 0 ? ('quotes' as const) : null,
-      loans.length > 0 ? ('loans' as const) : null,
+      // A Loan on its lender's item is theirs and stays: it is only said to be open.
+      loans.some((loan) => loan.is_own) ? ('loans' as const) : null,
     ].filter((loss) => loss !== null);
-    const isOpen = [...loans, ...theirs.filter((loan) => loan.borrowed_item_id === item.id)].some((loan) => !loan.returned_on);
+    const isOpen = loans.some((loan) => !loan.returned_on);
     let openLoan: 'lent' | 'borrowed' | null = null;
     if (now.lent) openLoan = 'lent';
     else if (isOpen) openLoan = 'borrowed';
