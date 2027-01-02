@@ -242,6 +242,28 @@ async fn an_admin_corrects_a_manual_edition_and_sets_its_isbn(pool: PgPool) {
     assert_eq!((status, &problem["code"]), (422, &json!("validation")));
 }
 
+/// What the next release writes for an Audible import: no provider has it, so
+/// it is read and corrected like a manual one.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_audible_edition_is_corrected_like_a_manual_one(pool: PgPool) {
+    let u = users(pool.clone()).await;
+    let id = manual_for(&u, &u.ann).await;
+    sqlx::query("UPDATE editions SET source = 'audible' WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let path = format!("/editions/{id}");
+
+    let body = Some(json!({ "isbn13": "9780441172719" }));
+    let (status, ed) = api(&u.app, "PATCH", &path, Some(&u.admin), body).await;
+
+    assert_eq!(status, 200, "{ed}");
+    assert_eq!(ed["source"], "audible");
+    assert_eq!(ed["is_manual"], true);
+    assert_eq!(ed["isbn13"], "9780441172719");
+}
+
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
 async fn an_invalid_admin_edit_is_a_422_and_unlocked_stays_unlocked(pool: PgPool) {
     let u = users(pool.clone()).await;

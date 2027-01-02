@@ -27,7 +27,6 @@ pub struct GuildSettings {
     pub reactions_enabled: bool,
     pub birthdays_enabled: bool,
     pub songs_enabled: bool,
-    pub book_club_enabled: bool,
     pub post_channel_id: Option<Id<ChannelMarker>>,
     /// Until when `/shh` silences Reactions and random Songs; it may be past.
     pub silenced_until: Option<OffsetDateTime>,
@@ -137,7 +136,7 @@ pub async fn guild_settings(
 async fn load(state: &AppState) -> Result<Loaded, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT discord_id AS "discord_id: DiscordId", commands_enabled, reactions_enabled,
-                  birthdays_enabled, songs_enabled, book_club_enabled, silenced_until,
+                  birthdays_enabled, songs_enabled, silenced_until,
                   next_song_at,
                   post_channel_id AS "post_channel_id: DiscordId", left_at IS NOT NULL AS "left!"
            FROM guilds"#
@@ -160,7 +159,6 @@ async fn load(state: &AppState) -> Result<Loaded, sqlx::Error> {
             reactions_enabled: row.reactions_enabled,
             birthdays_enabled: row.birthdays_enabled,
             songs_enabled: row.songs_enabled,
-            book_club_enabled: row.book_club_enabled,
             post_channel_id: row.post_channel_id.and_then(DiscordId::id),
             silenced_until: row.silenced_until,
             next_song_at: row.next_song_at,

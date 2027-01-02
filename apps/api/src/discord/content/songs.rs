@@ -10,14 +10,12 @@ use super::{
     ContentWrite,
     scope::{Scope, Shown, replace_links},
 };
-use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{self, ApiError, Problem},
     extract::{Json, Path},
     ids::SongId,
     state::AppState,
-    text,
 };
 
 const MAX_NAME_CHARS: usize = crate::limits::DISCORD_NAME_CHARS;
@@ -110,17 +108,8 @@ struct Written {
 
 impl SongInput {
     fn checked(self) -> Result<Written, ApiError> {
-        let name = text::typed(&self.name, MAX_NAME_CHARS)
-            // It is one line of `/songs`.
-            .filter(|name| !name.chars().any(char::is_control))
-            .ok_or_else(|| {
-                ApiError::Validation(format!(
-                    "name must be 1 to {MAX_NAME_CHARS} characters on one line"
-                ))
-            })?;
-        let body = text::typed(&self.body, MESSAGE_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("body must be 1 to {MESSAGE_CHARS} characters"))
-        })?;
+        let name = super::name_line(&self.name, MAX_NAME_CHARS)?;
+        let body = super::message("body", &self.body)?;
         Ok(Written {
             name,
             body,

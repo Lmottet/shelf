@@ -214,9 +214,6 @@ pub(crate) async fn update(
                post_channel_id = CASE WHEN $6 THEN $7 ELSE post_channel_id END,
                updated_at = $8,
                book_club_id = CASE WHEN $9 THEN $11 ELSE book_club_id END,
-               -- Kept in step until the column goes.
-               book_club_enabled = CASE WHEN $9 THEN $11::uuid IS NOT NULL
-                                        ELSE book_club_enabled END,
                -- Reads the old club: choosing it again keeps the instant, and
                -- another one posts nothing planned before now.
                book_club_enabled_at = CASE WHEN $9 AND $11::uuid IS NOT NULL
