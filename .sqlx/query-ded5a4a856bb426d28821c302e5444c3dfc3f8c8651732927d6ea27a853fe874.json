@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      s.status AS \"reading_status!: ReadingStatus\",\n                      CASE WHEN s.status = 'reading' THEN s.reading_id END AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.notes, i.created_at, s.reading_id AS \"current_id?\",\n           s.started_on AS \"started_on?: Day\", s.finished_on AS \"finished_on?: Day\",\n           s.outcome AS \"outcome?: Outcome\"  FROM library_items i\n                    JOIN library_item_reading_status s ON s.library_item_id = i.id\n                    WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2) ORDER BY i.created_at, i.id",
+  "query": "SELECT i.id, i.edition_id, i.ownership AS \"ownership: Ownership\", i.rating,\n                      i.reading_status AS \"reading_status: ReadingStatus\",\n                      CASE WHEN i.reading_status = 'reading' THEN i.current_reading_id END\n                          AS \"open_reading?\",\n                      EXISTS (SELECT 1 FROM loans o\n                              WHERE o.library_item_id = i.id AND o.returned_on IS NULL\n                                AND o.direction = 'lent') AS \"lent!\" , i.notes, i.created_at, c.id AS \"current_id?\",\n           c.started_on AS \"started_on?: Day\", c.finished_on AS \"finished_on?: Day\",\n           c.outcome AS \"outcome?: Outcome\"  FROM library_items i\n                    LEFT JOIN readings c ON c.id = i.current_reading_id\n                    WHERE i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2) ORDER BY i.created_at, i.id",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,12 @@
       },
       {
         "ordinal": 4,
-        "name": "reading_status!: ReadingStatus",
+        "name": "reading_status: ReadingStatus",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "library_item_reading_status",
-            "name": "status"
+            "table": "library_items",
+            "name": "reading_status"
           }
         }
       },
@@ -98,8 +98,8 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "library_item_reading_status",
-            "name": "reading_id"
+            "table": "readings",
+            "name": "id"
           }
         }
       },
@@ -109,7 +109,7 @@
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "library_item_reading_status",
+            "table": "readings",
             "name": "started_on"
           }
         }
@@ -120,7 +120,7 @@
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "library_item_reading_status",
+            "table": "readings",
             "name": "finished_on"
           }
         }
@@ -131,7 +131,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "library_item_reading_status",
+            "table": "readings",
             "name": "outcome"
           }
         }
@@ -148,16 +148,16 @@
       false,
       false,
       true,
-      true,
+      false,
       null,
       null,
       true,
       false,
-      true,
+      false,
       true,
       true,
       true
     ]
   },
-  "hash": "abf3014cd7e0be583f0ced1720cd670d1cfde410b4c7acacf936cef991a50824"
+  "hash": "ded5a4a856bb426d28821c302e5444c3dfc3f8c8651732927d6ea27a853fe874"
 }

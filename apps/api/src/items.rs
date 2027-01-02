@@ -183,21 +183,21 @@ async fn assemble<R, T>(
 
 /// `query!(..)` for item rows: what every reader takes, then `$columns`, for the
 /// items `$filter` picks, oldest first unless `order_by` says otherwise.
-/// `s` is the status view, whose `reading_id` and dates are the current
-/// Reading, all null without one; `open_reading` is its id while it is in
-/// progress. The one place an item's `lent` is selected.
+/// `c` is the current Reading, all null without one; `open_reading` is its id
+/// while it is in progress. The one place an item's `lent` is selected.
 macro_rules! item_query {
     ($columns:tt, $filter:tt, order_by $order:tt $(, $arg:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT i.id, i.edition_id, i.ownership AS "ownership: Ownership", i.rating,
-                      s.status AS "reading_status!: ReadingStatus",
-                      CASE WHEN s.status = 'reading' THEN s.reading_id END AS "open_reading?",
+                      i.reading_status AS "reading_status: ReadingStatus",
+                      CASE WHEN i.reading_status = 'reading' THEN i.current_reading_id END
+                          AS "open_reading?",
                       EXISTS (SELECT 1 FROM loans o
                               WHERE o.library_item_id = i.id AND o.returned_on IS NULL
                                 AND o.direction = 'lent') AS "lent!" "#
                 + $columns
                 + " FROM library_items i
-                    JOIN library_item_reading_status s ON s.library_item_id = i.id
+                    LEFT JOIN readings c ON c.id = i.current_reading_id
                     WHERE "
                 + $filter
                 + " ORDER BY "
@@ -272,7 +272,7 @@ pub(crate) async fn being_read(
     let rows = item_query!(
         r#", i.library_id, i.user_id,
            (SELECT u.display_name::text FROM users u WHERE u.id = i.user_id) AS "display_name?""#,
-        "s.status = 'reading' AND i.user_id <> $1 AND in_circle($1, i.user_id)
+        "i.reading_status = 'reading' AND i.user_id <> $1 AND in_circle($1, i.user_id)
          AND EXISTS (SELECT 1 FROM users u
                      WHERE u.id = i.user_id AND u.display_name IS NOT NULL)",
         order_by "(SELECT u.display_name FROM users u WHERE u.id = i.user_id),
@@ -321,7 +321,7 @@ pub(crate) async fn editions_on(
     let mut db = db.acquire().await?;
     let rows = item_query!(
         "",
-        "i.library_id = $1 AND ($2::text IS NULL OR s.status = $2)
+        "i.library_id = $1 AND ($2::text IS NULL OR i.reading_status = $2)
            AND ($3::text IS NULL OR i.ownership = $3)",
         library.get(),
         status as Option<ReadingStatus>,
@@ -473,9 +473,9 @@ async fn own_items(
     item: Option<LibraryItemId>,
 ) -> Result<Vec<OwnLibraryItem>, ApiError> {
     let rows = item_query!(
-        r#", i.notes, i.created_at, s.reading_id AS "current_id?",
-           s.started_on AS "started_on?: Day", s.finished_on AS "finished_on?: Day",
-           s.outcome AS "outcome?: Outcome" "#,
+        r#", i.notes, i.created_at, c.id AS "current_id?",
+           c.started_on AS "started_on?: Day", c.finished_on AS "finished_on?: Day",
+           c.outcome AS "outcome?: Outcome" "#,
         "i.user_id = $1 AND ($2::uuid IS NULL OR i.id = $2)",
         user.get(),
         item.map(LibraryItemId::get),
