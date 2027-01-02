@@ -7,7 +7,7 @@
 use std::{str::FromStr, time::Duration};
 
 use sqlx::{
-    PgPool,
+    Connection, PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 
@@ -20,6 +20,11 @@ const STATEMENT_TIMEOUT_MS: &str = "10000";
 /// Per-session cap on how long a transaction may wait for its next statement,
 /// in milliseconds: an abandoned one must not hold its locks and connection.
 const IDLE_IN_TRANSACTION_TIMEOUT_MS: &str = "30000";
+
+/// A connection idle for longer is pinged before it is handed out, since the
+/// database may have dropped it; one just used is not, which would cost every
+/// query a second round trip.
+const PING_AFTER_IDLE: Duration = Duration::from_secs(30);
 
 /// Build a pool without connecting. Fails only on a malformed URL.
 pub fn connect_lazy(database_url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
@@ -35,6 +40,15 @@ pub fn connect_lazy(database_url: &str, max_connections: u32) -> Result<PgPool, 
         .min_connections(0)
         .idle_timeout(Duration::from_secs(240))
         .acquire_timeout(Duration::from_secs(10))
+        .test_before_acquire(false)
+        .before_acquire(|connection, metadata| {
+            Box::pin(async move {
+                if metadata.idle_for > PING_AFTER_IDLE {
+                    connection.ping().await?;
+                }
+                Ok(true)
+            })
+        })
         .connect_lazy_with(options))
 }
 
