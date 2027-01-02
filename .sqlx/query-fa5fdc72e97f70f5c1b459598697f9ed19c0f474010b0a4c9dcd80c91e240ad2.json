@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id, u.display_name::text AS display_name,\n                  a.going AS \"going?\", a.set_by_admin AS \"set_by_admin?\"\n           FROM users u\n           LEFT JOIN meeting_answers a ON a.user_id = u.id AND a.meeting_id = $1\n           WHERE a.user_id IS NOT NULL\n              OR (u.disabled_at IS NULL\n                  AND EXISTS (SELECT 1 FROM book_club_people p\n                              WHERE p.club_id = $2 AND p.user_id = u.id))\n           ORDER BY u.display_name, u.id",
+  "query": "SELECT u.id, u.display_name::text AS display_name,\n                  p.going AS \"going?\", p.set_by_admin AS \"set_by_admin?\"\n           FROM meeting_people p\n           JOIN users u ON u.id = p.user_id\n           WHERE p.meeting_id = $1\n           ORDER BY u.display_name, u.id",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
         "type_info": "Bool",
         "origin": {
           "Table": {
-            "table": "meeting_answers",
+            "table": "meeting_people",
             "name": "going"
           }
         }
@@ -37,7 +37,7 @@
         "type_info": "Bool",
         "origin": {
           "Table": {
-            "table": "meeting_answers",
+            "table": "meeting_people",
             "name": "set_by_admin"
           }
         }
@@ -45,16 +45,15 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid"
       ]
     },
     "nullable": [
       false,
       null,
-      false,
-      false
+      true,
+      true
     ]
   },
-  "hash": "f4736d687abef7c929e04bacc39386dfb6574809cdaae793e5284f1f6bb1ce7e"
+  "hash": "fa5fdc72e97f70f5c1b459598697f9ed19c0f474010b0a4c9dcd80c91e240ad2"
 }
