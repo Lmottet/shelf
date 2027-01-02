@@ -41,7 +41,7 @@ function Sections({ meetings }: Readonly<{ meetings: readonly MeetingSummary[] }
   const { t } = useTranslation('meetings');
   const [openedAt] = useState(() => Date.now());
   const open = useOpenFromList(true);
-  const { upcoming, past } = byWhen(meetings, openedAt);
+  const { upcoming, past } = byWhen(meetings);
   const onOpen = (linkId: string) => {
     open(linkId, { entries: <MeetingsBeside />, under: '/meetings/' });
   };

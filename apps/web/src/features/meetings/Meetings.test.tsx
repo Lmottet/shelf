@@ -17,9 +17,13 @@ const en = { languages: ['en'] };
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
 function aMeeting(changes: Partial<Meeting> = {}): Meeting {
+  const startsAt = changes.starts_at ?? inDays(5);
+  const isPast = Date.parse(startsAt) <= Date.now();
   return {
     id: 'm1',
-    starts_at: inDays(5),
+    starts_at: startsAt,
+    has_started: isPast,
+    is_over: isPast,
     counts: { going: 0, not_going: 0, no_answer: 0 },
     references: [],
     going: [],

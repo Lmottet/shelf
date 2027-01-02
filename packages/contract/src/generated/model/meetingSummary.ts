@@ -26,7 +26,11 @@ export interface MeetingSummary {
   description?: string | null;
   /** @nullable */
   ends_at?: string | null;
+  /** It has started, which freezes your own Answer. */
+  has_started: boolean;
   id: string;
+  /** It is past: it has ended or, with no end time, its day in Paris is over. */
+  is_over: boolean;
   /**
      * Where to join online: an `http` or `https` URL.
      * @nullable

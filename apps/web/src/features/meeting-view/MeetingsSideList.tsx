@@ -19,7 +19,7 @@ export function MeetingsSideList({ upcomingTitle, pastTitle, entry }: Readonly<M
   const language = useLanguage();
   const meetings = useMeetings();
   const [openedAt] = useState(() => Date.now());
-  const { upcoming, past } = byWhen(meetings.data ?? [], openedAt);
+  const { upcoming, past } = byWhen(meetings.data ?? []);
   const section = (title: string, held: readonly MeetingSummary[]) =>
     held.length > 0 ? (
       <li>

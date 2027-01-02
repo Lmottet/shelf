@@ -123,8 +123,7 @@ export function Home() {
   const meetings = useMeetings();
   const books = useHomeBooks(items.data);
   const away = useAwayTimer(books);
-  const [openedAt] = useState(() => Date.now());
-  const next = nextMeetings(meetings.data ?? [], openedAt);
+  const next = nextMeetings(meetings.data ?? []);
   // The line at the top leads to the next one that is held, if there is one.
   const peeked = next.find((meeting) => !meeting.cancelled_at) ?? next[0];
 

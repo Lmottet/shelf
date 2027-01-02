@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
 import type { MeetingSummary } from '@shelf/contract/model';
@@ -20,11 +18,10 @@ export function YourAnswer({ meeting, className }: Readonly<{ meeting: MeetingSu
   const { t } = useTranslation(['meetingView', 'errors']);
   const language = useLanguage();
   const answer = useAnswerMeeting(meeting.id);
-  const [openedAt] = useState(() => Date.now());
   const saved = meeting.my_answer ? meeting.my_answer === 'going' : null;
   const going = answer.isPending ? answer.variables : saved;
-  // The server's clock decides: a refusal closes the choice even where this one is behind.
-  const hasStarted = Date.parse(meeting.starts_at) <= openedAt || (answer.error instanceof ApiError && answer.error.code === 'meeting_started');
+  // A refusal closes the choice where the Meeting started since it was read.
+  const hasStarted = meeting.has_started || (answer.error instanceof ApiError && answer.error.code === 'meeting_started');
 
   const choice = (isYes: boolean, label: string) => (
     <Button

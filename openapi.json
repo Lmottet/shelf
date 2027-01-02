@@ -23395,6 +23395,8 @@
           "club",
           "can_manage",
           "starts_at",
+          "has_started",
+          "is_over",
           "references",
           "counts"
         ],
@@ -23430,9 +23432,17 @@
             ],
             "format": "date-time"
           },
+          "has_started": {
+            "type": "boolean",
+            "description": "It has started, which freezes your own Answer."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_over": {
+            "type": "boolean",
+            "description": "It is past: it has ended or, with no end time, its day in Paris is over."
           },
           "link": {
             "type": [

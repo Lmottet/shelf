@@ -199,10 +199,7 @@ function ClubMeetings({ club }: Readonly<{ club: BookClub }>) {
       </div>
       <Loaded query={meetings}>
         {(found) => {
-          const { upcoming, past } = byWhen(
-            found.filter((meeting) => meeting.club.id === club.id),
-            openedAt,
-          );
+          const { upcoming, past } = byWhen(found.filter((meeting) => meeting.club.id === club.id));
           if (upcoming.length + past.length === 0) return <p className='text-muted-foreground'>{t('club.noMeeting')}</p>;
           return (
             <ul className='flex flex-col gap-3'>
