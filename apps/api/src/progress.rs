@@ -173,6 +173,9 @@ pub(crate) async fn of_readings(
     db: impl sqlx::PgExecutor<'_>,
     readings: &[Uuid],
 ) -> Result<HashMap<Uuid, Progress>, ApiError> {
+    if readings.is_empty() {
+        return Ok(HashMap::new());
+    }
     // The order of the entry list, so its first entry is always this one.
     let rows = sqlx::query!(
         r#"SELECT DISTINCT ON (p.reading_id)

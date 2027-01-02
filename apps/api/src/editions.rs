@@ -264,6 +264,9 @@ pub(crate) async fn by_ids(
     db: &mut sqlx::PgConnection,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Edition>, ApiError> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
     let rows = edition_query!("WHERE id = ANY($1)", ids)
         .fetch_all(&mut *db)
         .await?;
