@@ -4,7 +4,7 @@
 #   NEON_DIRECT_URL='postgres://…' KEEP_EMAILS='you@example.com' infra/pull-prod.sh
 #
 # Needs PostgreSQL 19 client tools (pg_dump, pg_restore, psql) on PATH and a local
-# Postgres 19 server you can create databases and the `citext` and `unaccent` extensions on. Local
+# Postgres 19 server you can create databases and the `citext`, `unaccent` and `btree_gist` extensions on. Local
 # access uses the standard libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD);
 # they default to localhost:5432 and the current OS user. Production is only read.
 # If the script stops before the scrub has committed, it drops the copy.

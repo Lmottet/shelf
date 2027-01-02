@@ -458,8 +458,7 @@ pub(crate) async fn list(
         "SELECT",
         "FROM progress_entries p
          JOIN readings r ON r.id = p.reading_id
-         JOIN library_items i ON i.id = r.library_item_id
-         WHERE p.reading_id = $1 AND i.user_id = $2
+         WHERE p.reading_id = $1 AND r.user_id = $2
          ORDER BY p.logged_on DESC, p.created_at DESC, p.id DESC",
         reading.get(),
         user.id.get()
@@ -583,8 +582,7 @@ pub(crate) async fn update(
         "SELECT",
         "FROM progress_entries p
          JOIN readings r ON r.id = p.reading_id
-         JOIN library_items i ON i.id = r.library_item_id
-         WHERE p.id = $1 AND p.reading_id = $2 AND i.user_id = $3",
+         WHERE p.id = $1 AND p.reading_id = $2 AND r.user_id = $3",
         entry.get(),
         reading.get(),
         user.id.get()
@@ -603,9 +601,8 @@ pub(crate) async fn update(
              logged_on = $5,
              updated_at = $6
          FROM readings r
-         JOIN library_items i ON i.id = r.library_item_id
          WHERE p.id = $1 AND p.reading_id = $2
-           AND r.id = p.reading_id AND i.user_id = $3
+           AND r.id = p.reading_id AND r.user_id = $3
          RETURNING",
         "",
         entry.get(),
@@ -657,9 +654,9 @@ pub(crate) async fn remove(
     let mut tx = state.db.begin().await?;
     reading_access::lock_own(&mut tx, user.id, item, reading).await?;
     let done = sqlx::query!(
-        "DELETE FROM progress_entries p USING readings r, library_items i
+        "DELETE FROM progress_entries p USING readings r
          WHERE p.id = $1 AND p.reading_id = $2 AND r.id = p.reading_id
-           AND i.id = r.library_item_id AND i.user_id = $3",
+           AND r.user_id = $3",
         entry.get(),
         reading.get(),
         user.id.get()
