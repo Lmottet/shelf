@@ -8,7 +8,9 @@ import type { Edition } from '@shelf/contract/model';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { positionWords } from '@/domain/series/position';
 import { SeriesForm } from '@/features/edition-fields/SeriesForm';
+import { useLanguage } from '@/libs/i18n';
 
 /** The Series the book is in. Each change saves on its own, in the dialog of the book page. */
 export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
@@ -17,6 +19,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
   // A new one, or that of a Series.
   const [open, setOpen] = useState<'new' | { seriesId: string } | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const language = useLanguage();
   const newButtonRef = useRef<HTMLButtonElement>(null);
   const entry = typeof open === 'object' && open ? edition.series.find((series) => series.series_id === open.seriesId) : undefined;
   const isOpen = open === 'new' || entry !== undefined;
@@ -34,7 +37,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
       ) : (
         <ul className='w-full divide-y border-y'>
           {edition.series.map((series) => {
-            const position = series.label ?? series.position;
+            const position = positionWords(series, language);
             return (
               <li key={series.series_id} className='flex items-center justify-between gap-3 py-2'>
                 <div className='flex min-w-0 flex-col items-start'>
@@ -45,9 +48,7 @@ export function BookSeries({ edition }: Readonly<{ edition: Edition }>) {
                   >
                     {series.name}
                   </Link>
-                  {position == null || position === '' ? null : (
-                    <span className='tabular text-sm text-muted-foreground'>{t('book.seriesPosition', { position })}</span>
-                  )}
+                  {position === '' ? null : <span className='tabular text-sm text-muted-foreground'>{t('book.seriesPosition', { position })}</span>}
                 </div>
                 <Button
                   variant='ghost'

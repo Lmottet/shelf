@@ -2,6 +2,7 @@ import type { Control } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Format } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { Field } from '@/components/form/Field';
 import { Input } from '@/components/ui/input';
@@ -67,7 +68,12 @@ export function OptionalFields({ control, format }: Readonly<{ control: Control<
         control={control}
         name='cover'
         label={t('manual.cover')}
-        rules={{ validate: (typed) => typed.trim() === '' || /^https:\/\/\S+$/.test(typed.trim()) || 'manual.coverInvalid' }}
+        rules={{
+          validate: {
+            address: (typed) => typed.trim() === '' || /^https:\/\/\S+$/.test(typed.trim()) || 'manual.coverInvalid',
+            length: (typed) => new TextEncoder().encode(typed.trim()).length <= LIMITS.coverUrlBytes || 'manual.coverTooLong',
+          },
+        }}
       >
         {(field) => <Input type='url' autoComplete='off' {...field} value={field.value} />}
       </Field>

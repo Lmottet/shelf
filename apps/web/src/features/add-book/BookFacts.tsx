@@ -6,6 +6,7 @@ import type { CandidateView, Edition } from '@shelf/contract/model';
 
 import { Cover } from '@/components/ui/cover';
 import { authorNames } from '@/domain/edition/author-names';
+import { positionWords } from '@/domain/series/position';
 import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
 
@@ -25,8 +26,8 @@ export function BookFacts({ book, seed, isCompact, children }: Readonly<BookFact
   const series = 'series' in book ? book.series : [];
   const facts = [
     ...series.map((entry) => {
-      const position = entry.label ?? entry.position;
-      return position == null || position === '' ? entry.name : t('series', { name: entry.name, position });
+      const position = positionWords(entry, language);
+      return position === '' ? entry.name : t('series', { name: entry.name, position });
     }),
     t(`domain:format.${book.format}`),
     book.publication_year,

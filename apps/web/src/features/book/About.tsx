@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Edition } from '@shelf/contract/model';
 import { formatLabelKey } from '@shelf/shared';
 
+import { positionWords } from '@/domain/series/position';
 import { useLanguage } from '@/libs/i18n';
 import { languageName } from '@/utils/format';
 
@@ -44,7 +45,7 @@ export function Identity({ edition }: Readonly<{ edition: Edition }>) {
           </p>
         ) : null}
         {edition.series.map((entry) => {
-          const position = entry.label ?? entry.position;
+          const position = positionWords(entry, language);
           return (
             <Link
               key={entry.series_id}
@@ -52,7 +53,7 @@ export function Identity({ edition }: Readonly<{ edition: Edition }>) {
               params={{ seriesId: entry.series_id }}
               className={`${textLink} touch-link text-sm wrap-anywhere`}
             >
-              {position == null || position === '' ? entry.name : t('seriesEntry', { name: entry.name, position })}
+              {position === '' ? entry.name : t('seriesEntry', { name: entry.name, position })}
             </Link>
           );
         })}

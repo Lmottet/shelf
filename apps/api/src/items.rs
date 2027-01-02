@@ -4,8 +4,8 @@
 //! Two shapes leave this module. [`LibraryItemView`] is an item of a viewed
 //! Library; [`OwnLibraryItem`] adds the current Reading and when the item was
 //! added, and is only built for the
-//! owner, whom every write names in its own WHERE clause. Every User may read
-//! every Library, notes included (ADR 0014).
+//! owner, whom every write names in its own WHERE clause. Its owner and their
+//! Circle may read a Library, notes included (ADR 0019).
 //!
 //! Both shapes show where the owner stands in a book being read: the current
 //! position of the current Reading while it is open, never its history.

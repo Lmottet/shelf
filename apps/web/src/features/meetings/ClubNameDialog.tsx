@@ -24,6 +24,9 @@ interface Props {
 function NameForm({ title, submit, name = '', isBusy, error, onSave, onSaved }: Readonly<Omit<Props, 'trigger'> & { onSaved: () => void }>) {
   const { t } = useTranslation(['meetings', 'errors']);
   const [typed, setTyped] = useState(name);
+  // The caller's refusal outlives the dialog: one from before it opened is not about what is typed now.
+  const [earlier] = useState(error);
+  const refusal = error === earlier ? null : error;
   const id = useId();
   const trimmed = typed.trim();
   const isValid = trimmed !== '' && isWithin(trimmed, LIMITS.bookClubName);
@@ -53,7 +56,8 @@ function NameForm({ title, submit, name = '', isBusy, error, onSave, onSaved }: 
             setTyped(event.target.value);
           }}
         />
-        {error ? <ErrorAlert>{t(errorMessageKey(error))}</ErrorAlert> : null}
+        {isWithin(trimmed, LIMITS.bookClubName) ? null : <ErrorAlert>{t('club.nameTooLong', { max: LIMITS.bookClubName })}</ErrorAlert>}
+        {refusal ? <ErrorAlert>{t(errorMessageKey(refusal))}</ErrorAlert> : null}
       </div>
       <DialogFooter>
         <DialogClose asChild>

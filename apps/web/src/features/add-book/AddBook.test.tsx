@@ -352,6 +352,20 @@ describe('adding by hand', () => {
     expect(sent).toEqual([{ edition_id: edition.id, ownership: 'wishlist' }]);
   });
 
+  it('refuses a cover address too long for the API', async () => {
+    fakeLibrary();
+    catalogue();
+    const { user } = renderApp('/library/add/manual', en);
+
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'A Zine');
+    await user.click(screen.getByRole('textbox', { name: /^Cover/ }));
+    await user.paste(`https://example.com/${'a'.repeat(2048)}`);
+    // Nothing is sent: a request here would have no handler and fail the test.
+    await user.click(screen.getByRole('button', { name: 'Wishlist: A Zine' }));
+
+    expect(await screen.findByText('That address is too long.')).toBeInTheDocument();
+  });
+
   it('finds an ISBN that was unknown, once its book is typed, without looking it up again', async () => {
     const held = fakeLibrary();
     catalogue();

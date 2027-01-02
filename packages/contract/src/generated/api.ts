@@ -6729,7 +6729,7 @@ export const getGetLibraryBadgesUrl = (id: string,) => {
 }
 
 /**
- * Open to every User.
+ * Open to the owner and their Circle.
  * @summary Get the Streak and Badges of a Library.
  */
 export const getLibraryBadges = async (id: string, options?: Parameters<typeof kyFetch>[1]): Promise<getLibraryBadgesResponse> => {

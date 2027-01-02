@@ -20,6 +20,7 @@
   "edit": "Modifier la rencontre",
   "byOrganiser": "(réponse d’un organisateur)",
   "club": {
+    "nameTooLong": "Le nom fait {{max}} caractères au maximum.",
     "name": "Nom du club",
     "new": "Nouveau club",
     "create": "Créer",

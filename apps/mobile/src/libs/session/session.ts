@@ -221,7 +221,10 @@ export function createSession({ api, google, store, queryClient, reporting }: Se
     await clearing;
     const picked = await google.signIn();
     if (picked.type === 'cancelled') return 'cancelled';
-    if (picked.type === 'error') return picked.reason;
+    if (picked.type === 'error') {
+      if (picked.cause !== undefined) reporting.reportError(picked.cause);
+      return picked.reason;
+    }
 
     let issued: string;
     try {

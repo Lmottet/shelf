@@ -172,6 +172,14 @@ describe('sign-in', () => {
     expect(h.calls).toEqual([]);
   });
 
+  it('reports why Google failed, since nothing else would', async () => {
+    const cause = new Error('DEVELOPER_ERROR');
+    const h = harness({ google: fakeGoogle({ type: 'error', reason: 'failed', cause }) });
+    await h.state().signIn();
+
+    expect(h.reported).toEqual([cause]);
+  });
+
   it('runs one sign-in at a time and reports it as running', async () => {
     const h = harness();
     const first = h.state().signIn();

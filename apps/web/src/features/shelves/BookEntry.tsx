@@ -12,6 +12,7 @@ import type { Spoilers } from '@/components/base/spoilers';
 import { Badge } from '@/components/ui/badge';
 import { Cover } from '@/components/ui/cover';
 import { authorNames } from '@/domain/edition/author-names';
+import { positionWords } from '@/domain/series/position';
 import { useHeard } from '@/features/library-item/heard';
 import { Rating } from '@/features/library-item/Rating';
 import { readingPosition } from '@/features/library-item/wording';
@@ -28,6 +29,7 @@ const separator = `${nbsp}·${nbsp}`;
 
 /** The Series a book is in, each leading to it. */
 function SeriesLinks({ series }: Readonly<{ series: Edition['series'] }>) {
+  const language = useLanguage();
   return series.map((entry) => (
     <Link
       key={entry.series_id}
@@ -35,7 +37,7 @@ function SeriesLinks({ series }: Readonly<{ series: Edition['series'] }>) {
       params={{ seriesId: entry.series_id }}
       className='max-w-full rounded-sm py-0.5 text-sm wrap-anywhere text-muted-foreground underline decoration-border underline-offset-4 focus-ring hover:text-foreground pointer-coarse:py-2'
     >
-      {[entry.name, entry.label ?? entry.position].filter((part) => part != null && part !== '').join(separator)}
+      {[entry.name, positionWords(entry, language)].filter((part) => part !== '').join(separator)}
     </Link>
   ));
 }
