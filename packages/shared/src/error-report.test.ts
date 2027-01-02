@@ -103,6 +103,12 @@ describe('which failures are expected, and so never reported', () => {
   });
 });
 
+interface Parameter {
+  in: string;
+  name: string;
+  schema?: { type?: string | readonly string[]; format?: string };
+}
+
 describe('how API errors are grouped', () => {
   it('groups them by operation, status and code, ids aside', async () => {
     const first = await errorOf(500, 'internal', 'GET', '/editions/01936f7e-0000-7000-8000-000000000001');
@@ -122,12 +128,21 @@ describe('how API errors are grouped', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it('leaves no id, year or slug of any path of the contract in the operation', async () => {
-    const samples: Record<string, string> = { slug: 'ursule-s-shelf', year: '2026', asin: 'B0ABCDEFGH' };
-    for (const template of Object.keys(openapi.paths)) {
-      const path = template.replaceAll(/\{(\w+)\}/g, (_, name: string) => samples[name] ?? '01936f7e-0000-7000-8000-000000000001');
+  it('leaves no parameter of any path of the contract in the operation', async () => {
+    const paths = openapi.paths as unknown as Record<string, Record<string, { parameters?: readonly Parameter[] }>>;
+    for (const [template, operations] of Object.entries(paths)) {
+      const declared = Object.values(operations).flatMap((operation) => operation.parameters ?? []);
+      let path = template;
+      let expected = template;
+      for (const [whole, name] of template.matchAll(/\{(\w+)\}/g)) {
+        const schema = declared.find((parameter) => parameter.in === 'path' && parameter.name === name)?.schema;
+        // Shaped like what the contract says is sent there.
+        const isUuid = schema?.format === 'uuid';
+        const other = schema?.type === 'integer' ? '2026' : 'not-an-id';
+        path = path.replace(whole, () => (isUuid ? '01936f7e-0000-7000-8000-000000000001' : other));
+        if (isUuid) expected = expected.replace(whole, '{id}');
+      }
       const { operation } = await errorOf(500, 'internal', 'GET', path);
-      const expected = template.replaceAll(/\{(\w+)\}/g, (whole, name: string) => (['slug', 'year', 'asin'].includes(name) ? whole : '{id}'));
       expect(operation).toBe(`GET ${expected}`);
     }
   });
