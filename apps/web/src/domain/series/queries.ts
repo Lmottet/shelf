@@ -19,7 +19,6 @@ import { patchCached } from '@/libs/cache';
 import { useForgetEntry } from '@/libs/forget-entry';
 import { editionSubjects } from '@/libs/invalidation';
 import { preload } from '@/libs/preload';
-import { fold } from '@/utils/fold';
 
 /** The Series whose name holds a text. Blank asks nothing. */
 export function useSeriesSearch(text: string, { keepsPrevious = false } = {}) {
@@ -32,8 +31,15 @@ export function useSeriesSearch(text: string, { keepsPrevious = false } = {}) {
   });
 }
 
-/** A name as compared: accents, case and spacing aside. */
-const comparable = (name: string) => fold(name).trim().replaceAll(/\s+/g, ' ');
+/** A name as the API compares it: accents, case, spacing and the shape of an apostrophe aside. */
+const comparable = (name: string) =>
+  name
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .replaceAll('’', "'")
+    .toLowerCase()
+    .trim()
+    .replaceAll(/\s+/g, ' ');
 
 /** Whether two names are the one Series: a book put in the second goes into the first. */
 export const isSameSeries = (a: string, b: string) => comparable(a) === comparable(b);
