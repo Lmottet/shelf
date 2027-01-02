@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Song } from '@shelf/contract/model';
-import { ApiError } from '@shelf/shared';
+import { ApiError, LIMITS } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
@@ -17,7 +17,7 @@ import { useGuilds } from '@/domain/guild/queries';
 import { EntryEditor } from '../content/EntryEditor';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
-import { MESSAGE_CHARS, textRule } from '../content/text-rule';
+import { textRule } from '../content/text-rule';
 
 interface Values {
   name: string;
@@ -25,8 +25,8 @@ interface Values {
   scope: Scope;
 }
 
-const nameRule = textRule(50, { required: 'songs.nameRequired', tooLong: 'songs.nameTooLong' });
-const bodyRule = textRule(MESSAGE_CHARS, { required: 'songs.bodyRequired', tooLong: 'songs.bodyTooLong' });
+const nameRule = textRule(LIMITS.discordName, { required: 'songs.nameRequired', tooLong: 'songs.nameTooLong' });
+const bodyRule = textRule(LIMITS.message, { required: 'songs.bodyRequired', tooLong: 'songs.bodyTooLong' });
 
 /** The page of a new Song. */
 export function NewSong() {
@@ -73,10 +73,10 @@ function SongForm({ song }: Readonly<{ song?: Song }>) {
       refused={(error) => (error instanceof ApiError && error.code === 'conflict' ? { field: 'name', message: 'songs.nameTaken' } : undefined)}
       {...(song ? { removal: { id: song.id, title: t('songs.deleteTitle', { name: song.name }), remove: () => songs.remove(song.id) } } : {})}
     >
-      <Field control={form.control} name='name' label={t('songs.name')} rules={{ validate: nameRule }}>
+      <Field control={form.control} name='name' label={t('songs.name')} messageValues={{ max: LIMITS.discordName }} rules={{ validate: nameRule }}>
         {(field) => <Input autoComplete='off' {...field} />}
       </Field>
-      <Field control={form.control} name='body' label={t('songs.body')} rules={{ validate: bodyRule }}>
+      <Field control={form.control} name='body' label={t('songs.body')} messageValues={{ max: LIMITS.message }} rules={{ validate: bodyRule }}>
         {(field) => <Textarea rows={8} {...field} />}
       </Field>
       <ScopeFormField />

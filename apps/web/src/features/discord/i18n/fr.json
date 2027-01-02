@@ -42,10 +42,10 @@
     "name": "Nom",
     "body": "Texte",
     "nameRequired": "Entre un nom.",
-    "nameTooLong": "Le nom fait 50 caractères au maximum.",
+    "nameTooLong": "Le nom fait {{max, number}} caractères au maximum.",
     "nameTaken": "Une chanson porte déjà ce nom.",
     "bodyRequired": "Entre un texte.",
-    "bodyTooLong": "Le texte fait 2 000 caractères au maximum.",
+    "bodyTooLong": "Le texte fait {{max, number}} caractères au maximum.",
     "deleteTitle": "Supprimer {{name}} ?"
   },
   "triggers": {
@@ -60,7 +60,7 @@
     "keywordsTooMany": "Un déclencheur prend 20 mots-clés au maximum.",
     "keywordLength": "Chaque mot-clé fait de 2 à 100 caractères.",
     "replyRequired": "Entre une réponse.",
-    "replyTooLong": "La réponse fait 2 000 caractères au maximum.",
+    "replyTooLong": "La réponse fait {{max, number}} caractères au maximum.",
     "deleteTitle": "Supprimer le déclencheur « {{keyword}} » ?"
   },
   "randomReplies": {
@@ -70,7 +70,7 @@
     "edit": "Modifier la réponse au hasard",
     "reply": "Texte",
     "replyRequired": "Entre un texte.",
-    "replyTooLong": "Le texte fait 2 000 caractères au maximum.",
+    "replyTooLong": "Le texte fait {{max, number}} caractères au maximum.",
     "deleteTitle": "Supprimer la réponse au hasard « {{reply}} » ?"
   },
   "commandReplies": {
@@ -82,7 +82,7 @@
     "reply": "Texte",
     "commandRequired": "Choisis une commande.",
     "replyRequired": "Entre un texte.",
-    "replyTooLong": "Le texte fait 2 000 caractères au maximum.",
+    "replyTooLong": "Le texte fait {{max, number}} caractères au maximum.",
     "deleteTitle": "Supprimer la réponse à /{{command}} « {{reply}} » ?"
   },
   "birthdays": {
@@ -96,12 +96,12 @@
     "choose": "Choisir",
     "body": "Message",
     "nameRequired": "Entre un nom.",
-    "nameTooLong": "Le nom fait 50 caractères au maximum.",
+    "nameTooLong": "Le nom fait {{max, number}} caractères au maximum.",
     "dayRequired": "Choisis un jour.",
     "monthRequired": "Choisis un mois.",
     "notADate": "Ce mois n’a pas ce jour.",
     "bodyRequired": "Entre un message.",
-    "bodyTooLong": "Le message fait 2 000 caractères au maximum.",
+    "bodyTooLong": "Le message fait {{max, number}} caractères au maximum.",
     "deleteTitle": "Supprimer l’anniversaire de {{name}} ?"
   },
   "bookClub": "Club dont les rencontres sont publiées",

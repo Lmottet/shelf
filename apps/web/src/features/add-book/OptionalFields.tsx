@@ -2,11 +2,11 @@ import type { Control } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Format } from '@shelf/contract/model';
-import { LIMITS } from '@shelf/shared';
 
 import { Field } from '@/components/form/Field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { coverProblem, isBlankOrWithin, isTypedYear } from '@/domain/edition/field-rules';
 import { lengthFields, lengthMaximums, MAX_HOURS } from '@/domain/library-item/length';
 import { LanguageOptions } from '@/features/edition-fields/LanguageOptions';
 
@@ -15,8 +15,7 @@ import type { ManualValues } from './manual-book';
 const lengthLabels = { physical: 'manual.pages', ebook: 'manual.chapters', audio: 'manual.minutes' } as const;
 
 /** A whole number in range, or nothing typed. */
-const within = (min: number, max: number, message: string) => (typed: unknown) =>
-  typed === '' || (/^\d+$/.test(String(typed)) && Number(typed) >= min && Number(typed) <= max) || message;
+const within = (min: number, max: number, message: string) => (typed: string) => isBlankOrWithin(typed, min, max) || message;
 
 /** What may be left out: Length, year, language and cover. */
 export function OptionalFields({ control, format }: Readonly<{ control: Control<ManualValues>; format: Format }>) {
@@ -52,7 +51,13 @@ export function OptionalFields({ control, format }: Readonly<{ control: Control<
         >
           {(field) => <Input inputMode='numeric' className='tabular' {...field} value={field.value} />}
         </Field>
-        <Field control={control} name='year' label={t('manual.year')} className='w-28' rules={{ validate: within(1, 9999, 'manual.yearInvalid') }}>
+        <Field
+          control={control}
+          name='year'
+          label={t('manual.year')}
+          className='w-28'
+          rules={{ validate: (typed) => isTypedYear(typed) || 'manual.yearInvalid' }}
+        >
           {(field) => <Input inputMode='numeric' className='tabular' {...field} value={field.value} />}
         </Field>
         <Field control={control} name='language' label={t('manual.language')}>
@@ -69,9 +74,9 @@ export function OptionalFields({ control, format }: Readonly<{ control: Control<
         name='cover'
         label={t('manual.cover')}
         rules={{
-          validate: {
-            address: (typed) => typed.trim() === '' || /^https:\/\/\S+$/.test(typed.trim()) || 'manual.coverInvalid',
-            length: (typed) => new TextEncoder().encode(typed.trim()).length <= LIMITS.coverUrlBytes || 'manual.coverTooLong',
+          validate: (typed) => {
+            const problem = coverProblem(typed);
+            return problem === null || (problem === 'address' ? 'manual.coverInvalid' : 'manual.coverTooLong');
           },
         }}
       >

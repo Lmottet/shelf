@@ -12,6 +12,7 @@ pub(crate) const CHAPTERS: i32 = 10_000;
 pub(crate) const MINUTES: i32 = 100_000;
 pub(crate) const NOTES_CHARS: usize = 20_000;
 pub(crate) const QUOTE_CHARS: usize = 1_000;
+pub(crate) const QUOTE_LOCATION: i32 = 100_000;
 pub(crate) const BORROWER_NAME_CHARS: usize = 100;
 pub(crate) const TAG_NAME_CHARS: usize = 50;
 pub(crate) const TAG_NOTE_CHARS: usize = 1_000;
@@ -29,6 +30,12 @@ pub(crate) const MEETING_REFERENCES: usize = 10;
 pub(crate) const KEYWORDS: usize = 20;
 pub(crate) const KEYWORD_MIN_CHARS: usize = 2;
 pub(crate) const KEYWORD_MAX_CHARS: usize = 100;
+/// What one Discord message holds.
+pub(crate) const MESSAGE_CHARS: usize = 2_000;
+/// The name of a Song or of a Birthday.
+pub(crate) const DISCORD_NAME_CHARS: usize = 50;
+pub(crate) const GOAL_BOOKS: i32 = 10_000;
+pub(crate) const GOAL_PAGES: i32 = 10_000_000;
 
 #[cfg(test)]
 mod tests {
@@ -71,6 +78,11 @@ mod tests {
             "keywords": KEYWORDS,
             "keywordMin": KEYWORD_MIN_CHARS,
             "keywordMax": KEYWORD_MAX_CHARS,
+            "quoteLocation": QUOTE_LOCATION,
+            "message": MESSAGE_CHARS,
+            "discordName": DISCORD_NAME_CHARS,
+            "goalBooks": GOAL_BOOKS,
+            "goalPages": GOAL_PAGES,
         });
         assert_eq!(examples["limits"], limits);
     }

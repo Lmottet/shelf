@@ -23,7 +23,7 @@ use crate::{
     text,
 };
 
-const MAX_NAME_CHARS: usize = 50;
+const MAX_NAME_CHARS: usize = crate::limits::DISCORD_NAME_CHARS;
 
 /// A Birthday as the bot holds it.
 #[derive(PartialEq, Eq)]

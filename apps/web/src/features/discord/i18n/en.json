@@ -42,10 +42,10 @@
     "name": "Name",
     "body": "Text",
     "nameRequired": "Enter a name.",
-    "nameTooLong": "The name must be 50 characters or fewer.",
+    "nameTooLong": "The name must be {{max, number}} characters or fewer.",
     "nameTaken": "A song already has this name.",
     "bodyRequired": "Enter a text.",
-    "bodyTooLong": "The text must be 2,000 characters or fewer.",
+    "bodyTooLong": "The text must be {{max, number}} characters or fewer.",
     "deleteTitle": "Delete {{name}}?"
   },
   "triggers": {
@@ -60,7 +60,7 @@
     "keywordsTooMany": "A trigger takes 20 keywords at most.",
     "keywordLength": "Each keyword must be 2 to 100 characters.",
     "replyRequired": "Enter a reply.",
-    "replyTooLong": "The reply must be 2,000 characters or fewer.",
+    "replyTooLong": "The reply must be {{max, number}} characters or fewer.",
     "deleteTitle": "Delete the trigger “{{keyword}}”?"
   },
   "randomReplies": {
@@ -70,7 +70,7 @@
     "edit": "Edit random reply",
     "reply": "Text",
     "replyRequired": "Enter a text.",
-    "replyTooLong": "The text must be 2,000 characters or fewer.",
+    "replyTooLong": "The text must be {{max, number}} characters or fewer.",
     "deleteTitle": "Delete the random reply “{{reply}}”?"
   },
   "commandReplies": {
@@ -82,7 +82,7 @@
     "reply": "Text",
     "commandRequired": "Choose a command.",
     "replyRequired": "Enter a text.",
-    "replyTooLong": "The text must be 2,000 characters or fewer.",
+    "replyTooLong": "The text must be {{max, number}} characters or fewer.",
     "deleteTitle": "Delete the /{{command}} reply “{{reply}}”?"
   },
   "birthdays": {
@@ -96,12 +96,12 @@
     "choose": "Choose",
     "body": "Message",
     "nameRequired": "Enter a name.",
-    "nameTooLong": "The name must be 50 characters or fewer.",
+    "nameTooLong": "The name must be {{max, number}} characters or fewer.",
     "dayRequired": "Choose a day.",
     "monthRequired": "Choose a month.",
     "notADate": "This month has no such day.",
     "bodyRequired": "Enter a message.",
-    "bodyTooLong": "The message must be 2,000 characters or fewer.",
+    "bodyTooLong": "The message must be {{max, number}} characters or fewer.",
     "deleteTitle": "Delete {{name}}’s birthday?"
   },
   "bookClub": "Book club whose meetings are posted",

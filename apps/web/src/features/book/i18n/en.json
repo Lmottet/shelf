@@ -60,7 +60,7 @@
   "comment": "Comment",
   "spoiler": "It gives something away",
   "quoteRequired": "Type the passage.",
-  "quoteTooLong": "1000 characters at most.",
+  "quoteTooLong": "{{max, number}} characters at most.",
   "locationRange": "A number from 1 to 100000.",
   "atPage": "p. {{number}}",
   "atChapter": "chapter {{number}}",

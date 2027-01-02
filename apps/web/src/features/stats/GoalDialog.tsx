@@ -2,7 +2,7 @@ import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { GoalUnit, type YearGoal } from '@shelf/contract/model';
-import { ApiError, errorMessageKey } from '@shelf/shared';
+import { ApiError, errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { useRemoveGoal, useSetGoal } from '@/domain/library-item/queries';
 
 /** The API's bounds on a target. */
-const maximums: Record<GoalUnit, number> = { books: 10_000, pages: 10_000_000 };
+const maximums: Record<GoalUnit, number> = { books: LIMITS.goalBooks, pages: LIMITS.goalPages };
 
 interface Values {
   unit: GoalUnit;

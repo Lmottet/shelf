@@ -34,8 +34,8 @@ pub(crate) enum GoalUnit {
 impl GoalUnit {
     fn max_target(self) -> i32 {
         match self {
-            Self::Books => 10_000,
-            Self::Pages => 10_000_000,
+            Self::Books => crate::limits::GOAL_BOOKS,
+            Self::Pages => crate::limits::GOAL_PAGES,
         }
     }
 }

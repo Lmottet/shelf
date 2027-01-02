@@ -96,6 +96,7 @@
     "durationZero": "Au moins 1 minute, ou laisse les deux vides.",
     "yearInvalid": "Une année, comme 2004.",
     "coverInvalid": "Une adresse qui commence par https://",
+    "coverTooLong": "Cette adresse est trop longue.",
     "invalidIsbn": "Ce n’est pas un ISBN valide.",
     "isbnTaken": "Un autre livre a déjà cet ISBN.",
     "tooManyAuthors": "{{max}} auteurs au plus.",

@@ -60,7 +60,7 @@
   "comment": "Commentaire",
   "spoiler": "Ça révèle quelque chose",
   "quoteRequired": "Écris le passage.",
-  "quoteTooLong": "1000 caractères maximum.",
+  "quoteTooLong": "{{max, number}} caractères maximum.",
   "locationRange": "Un nombre de 1 à 100000.",
   "atPage": "p. {{number}}",
   "atChapter": "chapitre {{number}}",

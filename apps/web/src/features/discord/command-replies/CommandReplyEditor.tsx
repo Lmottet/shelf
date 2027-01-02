@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { CommandReply, ReplyCommand } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
@@ -21,7 +22,7 @@ import { excerpt } from '../content/excerpt';
 import type { MessageKey } from '../content/message-key';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
-import { MESSAGE_CHARS, textRule } from '../content/text-rule';
+import { textRule } from '../content/text-rule';
 import { useDescription } from './CommandReplies';
 
 interface Values {
@@ -30,7 +31,7 @@ interface Values {
   scope: Scope;
 }
 
-const replyRule = textRule(MESSAGE_CHARS, { required: 'commandReplies.replyRequired', tooLong: 'commandReplies.replyTooLong' });
+const replyRule = textRule(LIMITS.message, { required: 'commandReplies.replyRequired', tooLong: 'commandReplies.replyTooLong' });
 
 const route = getRouteApi('/_authenticated/_frame/admin/discord/command-replies/$replyId');
 
@@ -113,7 +114,13 @@ function ReplyForm({ commands, reply }: Readonly<{ commands: ReplyCommand[]; rep
           </Fieldset>
         )}
       />
-      <Field control={form.control} name='reply' label={t('commandReplies.reply')} rules={{ validate: replyRule }}>
+      <Field
+        control={form.control}
+        name='reply'
+        label={t('commandReplies.reply')}
+        messageValues={{ max: LIMITS.message }}
+        rules={{ validate: replyRule }}
+      >
         {(field) => <Textarea rows={8} {...field} />}
       </Field>
       <ScopeFormField />

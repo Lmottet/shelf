@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Birthday } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
@@ -20,7 +21,7 @@ import { EntryEditor } from '../content/EntryEditor';
 import type { MessageKey } from '../content/message-key';
 import { sentScope, sortedIds, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
-import { MESSAGE_CHARS, textRule } from '../content/text-rule';
+import { textRule } from '../content/text-rule';
 import { daysIn } from './date';
 
 interface Values {
@@ -33,8 +34,8 @@ interface Values {
   scope: Scope;
 }
 
-const nameRule = textRule(50, { required: 'birthdays.nameRequired', tooLong: 'birthdays.nameTooLong' });
-const bodyRule = textRule(MESSAGE_CHARS, { required: 'birthdays.bodyRequired', tooLong: 'birthdays.bodyTooLong' });
+const nameRule = textRule(LIMITS.discordName, { required: 'birthdays.nameRequired', tooLong: 'birthdays.nameTooLong' });
+const bodyRule = textRule(LIMITS.message, { required: 'birthdays.bodyRequired', tooLong: 'birthdays.bodyTooLong' });
 
 /** The month refuses nothing by itself: a day it lacks is said under the day. */
 function dayRule(day: string, { month }: { month: string }): true | MessageKey {
@@ -101,7 +102,13 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
           }
         : {})}
     >
-      <Field control={form.control} name='name' label={t('birthdays.name')} rules={{ validate: nameRule }}>
+      <Field
+        control={form.control}
+        name='name'
+        label={t('birthdays.name')}
+        messageValues={{ max: LIMITS.discordName }}
+        rules={{ validate: nameRule }}
+      >
         {(field) => <Input autoComplete='off' {...field} />}
       </Field>
       <div className='flex flex-wrap items-start gap-3'>
@@ -135,7 +142,7 @@ function BirthdayForm({ birthday }: Readonly<{ birthday?: Birthday }>) {
           )}
         </Field>
       </div>
-      <Field control={form.control} name='body' label={t('birthdays.body')} rules={{ validate: bodyRule }}>
+      <Field control={form.control} name='body' label={t('birthdays.body')} messageValues={{ max: LIMITS.message }} rules={{ validate: bodyRule }}>
         {(field) => <Textarea rows={8} {...field} />}
       </Field>
       <ScopeFormField allowAll={false} />

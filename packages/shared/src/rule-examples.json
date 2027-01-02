@@ -28,7 +28,12 @@
     "meetingReferences": 10,
     "keywords": 20,
     "keywordMin": 2,
-    "keywordMax": 100
+    "keywordMax": 100,
+    "quoteLocation": 100000,
+    "message": 2000,
+    "discordName": 50,
+    "goalBooks": 10000,
+    "goalPages": 10000000
   },
   "blogMarkdown": [
     { "markdown": "# Titre\n\nUn **très** *bon* livre.", "text": "Titre Un très bon livre." },

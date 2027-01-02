@@ -31,6 +31,11 @@ export const LIMITS = {
   keywords: 20,
   keywordMin: 2,
   keywordMax: 100,
+  quoteLocation: 100_000,
+  message: 2000,
+  discordName: 50,
+  goalBooks: 10_000,
+  goalPages: 10_000_000,
 } as const;
 
 /** Whether text is at most `max` characters, as the API counts them: `.length` counts an emoji twice. */

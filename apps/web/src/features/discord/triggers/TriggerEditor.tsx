@@ -17,7 +17,7 @@ import { EntryEditor } from '../content/EntryEditor';
 import type { MessageKey } from '../content/message-key';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
-import { MESSAGE_CHARS, textRule } from '../content/text-rule';
+import { textRule } from '../content/text-rule';
 
 interface Values {
   /** One keyword a line. */
@@ -43,7 +43,7 @@ function keywordsRefusal(keywords: string[]): MessageKey | undefined {
 /** Answers true, or the key of what is wrong. */
 const keywordsRule = (text: string) => keywordsRefusal(typedKeywords(text)) ?? true;
 
-const replyRule = textRule(MESSAGE_CHARS, { required: 'triggers.replyRequired', tooLong: 'triggers.replyTooLong' });
+const replyRule = textRule(LIMITS.message, { required: 'triggers.replyRequired', tooLong: 'triggers.replyTooLong' });
 
 /** The page of a new Trigger. */
 export function NewTrigger() {
@@ -106,7 +106,7 @@ function TriggerForm({ trigger }: Readonly<{ trigger?: Trigger }>) {
       >
         {(field) => <Textarea rows={4} {...field} />}
       </Field>
-      <Field control={form.control} name='reply' label={t('triggers.reply')} rules={{ validate: replyRule }}>
+      <Field control={form.control} name='reply' label={t('triggers.reply')} messageValues={{ max: LIMITS.message }} rules={{ validate: replyRule }}>
         {(field) => <Textarea rows={6} {...field} />}
       </Field>
       <ScopeFormField />
