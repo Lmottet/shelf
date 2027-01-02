@@ -1,8 +1,5 @@
 import type { MessageKey } from './message-key';
 
-/** What one Discord message holds, in characters. */
-export const MESSAGE_CHARS = 2000;
-
 /**
  * The rule of a typed text, as the API applies it: trimmed, not blank, at most `max` characters
  * (code points, so an emoji is one). Answers true, or the key of what is wrong.

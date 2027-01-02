@@ -6,7 +6,7 @@ import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { Edition, Ownership } from '@shelf/contract/model';
-import { ApiError, errorMessageKey, isWithin, LIMITS, normalizeIsbn } from '@shelf/shared';
+import { ApiError, errorMessageKey, LIMITS, normalizeIsbn } from '@shelf/shared';
 
 import { BackLink } from '@/capabilities/navigation/BackLink';
 import { UnsavedChangesGuard } from '@/capabilities/unsaved-changes/UnsavedChangesGuard';
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
+import { hasTooManyAuthors, isTypedIsbn, titleProblem } from '@/domain/edition/field-rules';
 import { useCreateEdition, useEditionSearch, useFindByIsbn } from '@/domain/edition/queries';
 import { AuthorsField, withAuthor } from '@/features/edition-fields/AuthorsField';
 import { FormatOptions } from '@/features/edition-fields/FormatOptions';
@@ -111,11 +112,11 @@ export function ManualPage() {
   };
 
   // A name still in the field counts: it is sent with the others.
-  const hasTooManyAuthors = withAuthor(authors, author).length > LIMITS.editionAuthors;
+  const isOverAuthored = hasTooManyAuthors(withAuthor(authors, author).length);
 
   const save = (how: Ownership) =>
     form.handleSubmit((values) => {
-      if (hasTooManyAuthors) return;
+      if (isOverAuthored) return;
       create.reset();
       find.reset();
       setTaken(null);
@@ -176,8 +177,8 @@ export function ManualPage() {
                   description={t('manual.titleHint')}
                   rules={{
                     validate: (typed) => {
-                      const trimmed = typed.trim();
-                      return trimmed ? isWithin(trimmed, LIMITS.title) || 'manual.tooLong' : 'manual.titleRequired';
+                      const problem = titleProblem(typed);
+                      return problem === null || (problem === 'required' ? 'manual.titleRequired' : 'manual.tooLong');
                     },
                   }}
                 >
@@ -202,7 +203,7 @@ export function ManualPage() {
                   form.setValue('author', next, { shouldDirty: true });
                 }}
               />
-              <AuthorCountRefusal isShown={hasTooManyAuthors} />
+              <AuthorCountRefusal isShown={isOverAuthored} />
               <Field control={control} name='format' label={t('manual.format')}>
                 {(field) => (
                   <NativeSelect {...field} value={field.value}>
@@ -210,12 +211,7 @@ export function ManualPage() {
                   </NativeSelect>
                 )}
               </Field>
-              <Field
-                control={control}
-                name='isbn'
-                label={t('manual.isbn')}
-                rules={{ validate: (typed) => typed.trim() === '' || normalizeIsbn(typed) !== null || 'invalidIsbn' }}
-              >
+              <Field control={control} name='isbn' label={t('manual.isbn')} rules={{ validate: (typed) => isTypedIsbn(typed) || 'invalidIsbn' }}>
                 {(field) => <Input autoComplete='off' className='tabular' {...field} value={field.value} />}
               </Field>
               <OptionalFields control={control} format={format} />

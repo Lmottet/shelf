@@ -43,7 +43,7 @@ const passageRules = {
 
 /** Where in the book it is: a number, or nothing. */
 const locationProblem = (number: string) =>
-  number === '' || (/^\d+$/.test(number) && Number(number) >= 1 && Number(number) <= 100_000) || 'locationRange';
+  number === '' || (/^\d+$/.test(number) && Number(number) >= 1 && Number(number) <= LIMITS.quoteLocation) || 'locationRange';
 
 interface QuoteValues {
   text: string;
@@ -82,7 +82,14 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
     <FieldMessagesContext value='book'>
       <Form {...form}>
         <form noValidate onSubmit={(event) => void submit(event)} className='flex flex-col gap-3 rounded-lg bg-secondary p-4'>
-          <Field control={form.control} name='text' label={t('passage')} rules={{ validate: passageRules }} className='gap-1.5'>
+          <Field
+            control={form.control}
+            name='text'
+            label={t('passage')}
+            messageValues={{ max: LIMITS.quote }}
+            rules={{ validate: passageRules }}
+            className='gap-1.5'
+          >
             {(input) => <Textarea autoFocus {...input} />}
           </Field>
           <div className='flex flex-wrap items-start gap-3'>
@@ -108,7 +115,7 @@ function QuoteForm({ item, quote, onClose }: Readonly<{ item: OwnLibraryItem; qu
             </Field>
           </div>
           <Field control={form.control} name='comment' label={t('comment')} className='gap-1.5'>
-            {(input) => <Textarea maxLength={20_000} className='min-h-16' {...input} />}
+            {(input) => <Textarea maxLength={LIMITS.notes} className='min-h-16' {...input} />}
           </Field>
           <FormField
             control={form.control}

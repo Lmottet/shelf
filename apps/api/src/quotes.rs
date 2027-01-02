@@ -28,7 +28,7 @@ use crate::{
 
 /// The database's CHECKs say the same as these two.
 const MAX_TEXT_CHARS: usize = crate::limits::QUOTE_CHARS;
-const MAX_LOCATION_NUMBER: i32 = 100_000;
+const MAX_LOCATION_NUMBER: i32 = crate::limits::QUOTE_LOCATION;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "lowercase")]

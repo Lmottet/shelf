@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import type { RandomReply } from '@shelf/contract/model';
+import { LIMITS } from '@shelf/shared';
 
 import { Loaded } from '@/components/feedback/Loaded';
 import { NotFound } from '@/components/feedback/NotFound';
@@ -16,14 +17,14 @@ import { EntryEditor } from '../content/EntryEditor';
 import { excerpt } from '../content/excerpt';
 import { scopeOf, sentScope, type Scope } from '../content/scope';
 import { ScopeFormField } from '../content/ScopeFormField';
-import { MESSAGE_CHARS, textRule } from '../content/text-rule';
+import { textRule } from '../content/text-rule';
 
 interface Values {
   reply: string;
   scope: Scope;
 }
 
-const replyRule = textRule(MESSAGE_CHARS, { required: 'randomReplies.replyRequired', tooLong: 'randomReplies.replyTooLong' });
+const replyRule = textRule(LIMITS.message, { required: 'randomReplies.replyRequired', tooLong: 'randomReplies.replyTooLong' });
 
 /** The page of a new Random reply. */
 export function NewRandomReply() {
@@ -76,7 +77,13 @@ function ReplyForm({ reply: held }: Readonly<{ reply?: RandomReply }>) {
           }
         : {})}
     >
-      <Field control={form.control} name='reply' label={t('randomReplies.reply')} rules={{ validate: replyRule }}>
+      <Field
+        control={form.control}
+        name='reply'
+        label={t('randomReplies.reply')}
+        messageValues={{ max: LIMITS.message }}
+        rules={{ validate: replyRule }}
+      >
         {(field) => <Textarea rows={6} {...field} />}
       </Field>
       <ScopeFormField />

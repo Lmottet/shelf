@@ -2,7 +2,7 @@ import { useForm, useFormState, useWatch, type UseFormReturn } from 'react-hook-
 import { useTranslation } from 'react-i18next';
 
 import type { Edition } from '@shelf/contract/model';
-import { ApiError, errorMessageKey, isWithin, LIMITS, normalizeIsbn } from '@shelf/shared';
+import { ApiError, errorMessageKey, LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
 import { ErrorAlert } from '@/components/feedback/ErrorAlert';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { coverProblem, hasTooManyAuthors, isBlankOrWithin, isTypedIsbn, isTypedYear, titleProblem } from '@/domain/edition/field-rules';
 import { useCorrectEdition } from '@/domain/edition/queries';
 import { lengthMaximums, MAX_HOURS } from '@/domain/library-item/length';
 import { AuthorsField } from '@/features/edition-fields/AuthorsField';
@@ -24,8 +25,7 @@ import { correctionOf, valuesOf, type BookValues } from './book-values';
 const isConflict = (error: unknown) => error instanceof ApiError && error.code === 'conflict';
 
 /** A whole number in range, or nothing typed. */
-const within = (min: number, max: number, message: string) => (value: string) =>
-  value === '' || (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max) || message;
+const within = (min: number, max: number, message: string) => (value: string) => isBlankOrWithin(value, min, max) || message;
 
 /**
  * The rules hold what is typed, not what is saved: a provider's book keeps what it came with,
@@ -37,8 +37,8 @@ function rulesOf(saved: BookValues) {
   });
   return {
     title: changed('title', (value) => {
-      const title = value.trim();
-      return title ? isWithin(title, LIMITS.title) || 'book.tooLong' : 'book.titleRequired';
+      const problem = titleProblem(value);
+      return problem === null || (problem === 'required' ? 'book.titleRequired' : 'book.tooLong');
     }),
     pages: changed('pages', within(1, lengthMaximums.physical, 'book.number')),
     chapters: changed('chapters', within(1, lengthMaximums.ebook, 'book.number')),
@@ -54,12 +54,11 @@ function rulesOf(saved: BookValues) {
         return isEmpty || Number(value) + Number(values.hours) > 0 || 'book.durationZero';
       },
     },
-    year: changed('year', within(1, 9999, 'book.yearInvalid')),
-    isbn: changed('isbn', (value) => value.trim() === '' || normalizeIsbn(value) !== null || 'book.invalidIsbn'),
+    year: changed('year', (value) => isTypedYear(value) || 'book.yearInvalid'),
+    isbn: changed('isbn', (value) => isTypedIsbn(value) || 'book.invalidIsbn'),
     cover: changed('cover', (value) => {
-      const address = value.trim();
-      const isFine = /^https:\/\/\S+$/.test(address) && new TextEncoder().encode(address).length <= LIMITS.coverUrlBytes;
-      return address === '' || isFine || 'book.coverInvalid';
+      const problem = coverProblem(value);
+      return problem === null || (problem === 'address' ? 'book.coverInvalid' : 'book.coverTooLong');
     }),
   };
 }
@@ -101,7 +100,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
   const { isDirty } = useFormState({ control: form.control });
   useDirty(isDirty);
   const { correct, save, failure } = useSave(edition, form);
-  const hasTooManyAuthors = authors.length > LIMITS.editionAuthors;
+  const isOverAuthored = hasTooManyAuthors(authors.length);
 
   const number = (name: 'pages' | 'chapters' | 'hours' | 'minutes' | 'year', max: number) => (
     <Field control={control} name={name} label={t(`book.${name}`)} className='w-28' messageValues={{ max }} rules={rules[name]}>
@@ -115,7 +114,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
         <form
           noValidate
           onSubmit={(event) => {
-            if (hasTooManyAuthors) event.preventDefault();
+            if (isOverAuthored) event.preventDefault();
             else void save(event);
           }}
           className='flex flex-col gap-5'
@@ -135,7 +134,7 @@ export function BookForm({ edition, form }: Readonly<{ edition: Edition; form: U
                 form.setValue('author', next, { shouldDirty: true });
               }}
             />
-            {hasTooManyAuthors ? (
+            {isOverAuthored ? (
               <p role='alert' className='text-sm text-destructive'>
                 {t('book.tooManyAuthors', { max: LIMITS.editionAuthors })}
               </p>

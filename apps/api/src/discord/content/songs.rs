@@ -20,7 +20,7 @@ use crate::{
     text,
 };
 
-const MAX_NAME_CHARS: usize = 50;
+const MAX_NAME_CHARS: usize = crate::limits::DISCORD_NAME_CHARS;
 
 /// A Song as the bot holds it.
 pub(crate) struct Cached {
