@@ -43,18 +43,14 @@ export function ImportPage() {
     setKnown((held) => [...held, one]);
   });
   const bring = useImportBooks(setDone);
-  const [searched, setSearched] = useState(0);
-  const covers = useFindCovers(setSearched);
-  const findCovers = (editionIds: readonly string[]) => {
-    setSearched(0);
-    covers.mutate(editionIds);
-  };
+  const covers = useFindCovers();
 
   const read = async (file: File) => {
     setFileError(null);
     check.reset();
     bring.reset();
-    covers.reset();
+    // One still running goes on: its books are added already.
+    if (!covers.search.isPending) covers.search.reset();
     setKnown([]);
     setTicks({});
     setDeclined([]);
@@ -77,11 +73,11 @@ export function ImportPage() {
   // Only those looked up have something to show.
   const rows = books.slice(0, known.length).map((read, index) => {
     const one = known[index] ?? { toRead: [] };
-    const isUndated = undated.includes(read.asin);
+    const review = reviewOf(read, one, declined.includes(read.asin));
+    const isUndated = review.canDropDates && undated.includes(read.asin);
     const book = isUndated ? { ...read, passes: [{}] } : read;
-    const review = reviewOf(book, one, declined.includes(book.asin));
     const isTaken = review.state === 'open' && (ticks[book.asin] ?? book.isBought);
-    const hasDates = read.passes.some((pass) => pass.finished_on !== undefined);
+    const hasDates = review.canDropDates && read.passes.some((pass) => pass.finished_on !== undefined);
     return { book, known: one, review, isTaken, isUndated, hasDates };
   });
   const chosen: ChosenBook[] = rows
@@ -93,7 +89,7 @@ export function ImportPage() {
     bring.mutate(which, {
       // After the books are in, and never in their way.
       onSuccess: ({ coverless }) => {
-        if (coverless.length > 0) findCovers(coverless);
+        if (coverless.length > 0) covers.look(coverless);
       },
     });
   };
@@ -154,13 +150,13 @@ export function ImportPage() {
           }}
         />
       ) : null}
-      <Covers search={covers} done={searched} />
-      {isReviewing && !check.isPending && blank.length > 0 && covers.isIdle ? (
+      <Covers search={covers.search} done={covers.done} total={covers.total} />
+      {isReviewing && !check.isPending && blank.length > 0 && covers.search.isIdle ? (
         <Button
           variant='outline'
           className='self-start'
           onClick={() => {
-            findCovers(blank);
+            covers.look(blank);
           }}
         >
           {t('findCovers', { count: blank.length })}

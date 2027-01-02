@@ -9,10 +9,9 @@ import { ErrorAlert } from '@/components/feedback/ErrorAlert';
 import { Progress } from './Progress';
 
 /** The search for the covers of imported books: how far it is, then what it found. */
-export function Covers({ search, done }: Readonly<{ search: UseMutationResult<number, Error, readonly string[]>; done: number }>) {
+export function Covers({ search, done, total }: Readonly<{ search: UseMutationResult<number, Error, void>; done: number; total: number }>) {
   const { t } = useTranslation(['importAudible', 'errors']);
   if (search.isPending) {
-    const total = search.variables.length;
     return <Progress label={t('finding', { done, total })} value={done} max={total} hint={t('findingHint')} />;
   }
   if (search.error) {

@@ -489,6 +489,16 @@ describe('A book', () => {
     expect(screen.queryByRole('menuitem', { name: /borrowed/i })).not.toBeInTheDocument();
   });
 
+  it('does not offer as borrowed an audiobook seen on someone’s copy', async () => {
+    const item = anItem('Piranesi', { format: 'audio' });
+    fakeLibrary();
+    graceHas(item);
+    open(item, '?with=lib-2');
+
+    expect(await screen.findByRole('button', { name: 'Add as owned: Piranesi' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /borrowed/i })).not.toBeInTheDocument();
+  });
+
   it('offers only what concerns the book itself when you do not hold it', async () => {
     const item = anItem('Kindred');
     fakeLibrary();

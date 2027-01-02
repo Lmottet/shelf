@@ -1,7 +1,7 @@
 // Bringing the books of an Audible export into your Library, through the routes of Editions, items and
 // Readings: there is none for the import itself.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
 
@@ -256,30 +256,58 @@ export function useImportBooks(onProgress: (done: number) => void) {
 /** Refusals in a row after which the search is given up: the provider is likely down. */
 const GIVE_UP = 3;
 
-/** Looks for the cover of each Edition, one after another. Answers how many now have one. */
-export function useFindCovers(onProgress: (done: number) => void) {
+/**
+ * Looks for the cover of each Edition, one after another. `search` answers how many now have one.
+ * Those asked for while it runs wait their turn in it, so that there is only ever one.
+ */
+export function useFindCovers() {
   const start = useLeft();
-  return useMutation({
+  /** Every Edition of the search running, those looked for already included. */
+  const queueRef = useRef<string[]>([]);
+  const isRunningRef = useRef(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const search = useMutation({
     // Once, at the end: the shelves show them then.
     meta: { modifies: ['edition'] },
-    mutationFn: async (editionIds: readonly string[]) => {
+    mutationFn: async () => {
       const left = start();
       const paced = pacer();
+      const queue = queueRef.current;
       let found = 0;
       let refused = 0;
-      for (const [index, id] of editionIds.entries()) {
-        if (left.aborted) break;
-        try {
-          const edition = await paced(() => unwrap(findEditionCover(id)));
-          if (edition.cover_url) found += 1;
-          refused = 0;
-        } catch (error) {
-          refused += 1;
-          if (refused === GIVE_UP) throw error;
+      try {
+        // The iterator also reaches those queued meanwhile.
+        for (const [index, id] of queue.entries()) {
+          if (left.aborted) break;
+          try {
+            const edition = await paced(() => unwrap(findEditionCover(id)));
+            if (edition.cover_url) found += 1;
+            refused = 0;
+          } catch (error) {
+            refused += 1;
+            if (refused === GIVE_UP) throw error;
+          }
+          setProgress({ done: index + 1, total: queue.length });
         }
-        onProgress(index + 1);
+        return found;
+      } finally {
+        isRunningRef.current = false;
       }
-      return found;
     },
   });
+
+  const look = (editionIds: readonly string[]) => {
+    if (isRunningRef.current) {
+      const queue = queueRef.current;
+      queue.push(...editionIds.filter((id) => !queue.includes(id)));
+      setProgress((held) => ({ ...held, total: queue.length }));
+      return;
+    }
+    isRunningRef.current = true;
+    queueRef.current = [...editionIds];
+    setProgress({ done: 0, total: editionIds.length });
+    search.mutate();
+  };
+
+  return { search, ...progress, look };
 }
