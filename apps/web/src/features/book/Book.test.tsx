@@ -566,6 +566,8 @@ describe('A book', () => {
     const sent: unknown[] = [];
     server.use(
       http.get(apiUrl('/series'), () => HttpResponse.json([{ id: 's-1', name: 'Patternist' }])),
+      // The API answers the Series that has the name.
+      post(getCreateSeriesUrl(), () => HttpResponse.json({ id: 's-1', name: 'Patternist' })),
       put(getSetEditionSeriesUrl(item.edition.id, 's-1'), async ({ request }) => {
         sent.push(await request.json());
         return HttpResponse.json(item.edition);
@@ -593,10 +595,8 @@ describe('A book', () => {
     const sent: unknown[] = [];
     server.use(
       http.get(apiUrl('/series'), () => HttpResponse.json([{ id: 's-1', name: 'Patternist' }])),
-      post(getCreateSeriesUrl(), async ({ request }) => {
-        sent.push(await request.json());
-        return HttpResponse.json({ id: 's-2', name: 'Patt' }, { status: 201 });
-      }),
+      // The API answers the Series that has the name.
+      post(getCreateSeriesUrl(), () => HttpResponse.json({ id: 's-1', name: 'Patternist' })),
       put(getSetEditionSeriesUrl(item.edition.id, 's-1'), async ({ request }) => {
         sent.push(await request.json());
         return HttpResponse.json(item.edition);

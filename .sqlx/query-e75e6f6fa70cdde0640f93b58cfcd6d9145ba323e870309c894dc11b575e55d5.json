@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH keyed AS (\n             SELECT id, name, regexp_replace(match_key, '[ .]', '', 'g') AS key FROM authors\n           )\n           SELECT k.key AS \"key!\", k.id, k.name,\n                  (SELECT count(*) FROM edition_authors ea WHERE ea.author_id = k.id)::int AS \"books!\"\n           FROM keyed k\n           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)\n           ORDER BY k.key, k.name, k.id",
+  "query": "WITH keyed AS (\n             SELECT id, name, author_key(match_key) AS key FROM authors\n           )\n           SELECT k.key AS \"key!\", k.id, k.name,\n                  (SELECT count(*) FROM edition_authors ea WHERE ea.author_id = k.id)::int AS \"books!\"\n           FROM keyed k\n           WHERE k.key IN (SELECT key FROM keyed GROUP BY key HAVING count(*) > 1)\n           ORDER BY k.key, k.name, k.id",
   "describe": {
     "columns": [
       {
@@ -48,5 +48,5 @@
       null
     ]
   },
-  "hash": "9c4bfd4a2c806051ec13e32eb8fc7894718ad214c7529476ae23fdbc4c1882cb"
+  "hash": "e75e6f6fa70cdde0640f93b58cfcd6d9145ba323e870309c894dc11b575e55d5"
 }

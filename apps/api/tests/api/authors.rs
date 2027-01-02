@@ -78,14 +78,12 @@ async fn picked_and_typed_authors_keep_the_order_given(pool: PgPool) {
     let authors = json!([{ "name": "First" }, picked(&known), { "name": "known writer" }]);
     let ed = manual_by(&u, authors).await;
 
-    assert_eq!(
-        author_names(&ed),
-        json!(["First", "Known Writer", "known writer"])
-    );
+    // A typed name is the Author who has it, and an Edition lists them once.
+    assert_eq!(author_names(&ed), json!(["First", "Known Writer"]));
     assert_eq!(ed["authors"][1], known);
-    // A typed name is a new Author, whoever else has it.
-    assert_ne!(ed["authors"][2]["id"], known["id"]);
-    assert_eq!(author_count(&pool).await, 3);
+    assert_eq!(author_count(&pool).await, 2);
+    let spelled = manual(&u, &["KNOWN  writér"]).await;
+    assert_eq!(spelled["authors"], json!([known]));
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

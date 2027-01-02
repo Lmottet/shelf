@@ -2,7 +2,7 @@
 //! writer of `edition_authors`. It knows nothing of [`crate::editions`], which
 //! builds on it.
 
-use std::collections::{HashMap, HashSet, hash_map::Entry};
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -198,8 +198,7 @@ async fn match_or_create(
          SELECT id, (ol_author_id = $1 OR id = by_ol) IS TRUE AS "by_ol_id!"
          FROM authors CROSS JOIN former
          WHERE ol_author_id = $1 OR id = by_ol OR wikidata_id = $2 OR id = by_wikidata
-            OR (regexp_replace(match_key, '[ .]', '', 'g')
-                    = regexp_replace(match_key($3), '[ .]', '', 'g')
+            OR (author_key(match_key) = author_key(match_key($3))
                 AND ($1::text IS NULL OR ol_author_id IS NULL OR ol_author_id = $1)
                 AND ($2::text IS NULL OR wikidata_id IS NULL OR wikidata_id = $2))
          ORDER BY (ol_author_id = $1) IS TRUE DESC, (id = by_ol) IS TRUE DESC,
@@ -351,18 +350,12 @@ pub(crate) async fn set_as_given(
         return Err(ApiError::Validation(format!("no Author has the id {id}")));
     }
     let mut ids = Vec::with_capacity(authors.len());
-    let mut typed = HashMap::new();
     for author in authors {
         ids.push(match author {
             AuthorInput::Id(id) => AuthorId::from(*id),
             AuthorInput::Name(name) => {
                 let name = Name::typed(name, "an Author name")?;
-                match typed.entry(name.as_str().to_string()) {
-                    Entry::Occupied(known) => *known.get(),
-                    Entry::Vacant(new) => {
-                        *new.insert(create(tx, &AuthorIdentity::named(name), now).await?)
-                    }
-                }
+                match_or_create(tx, &AuthorIdentity::named(name), false, now).await?
             }
         });
     }

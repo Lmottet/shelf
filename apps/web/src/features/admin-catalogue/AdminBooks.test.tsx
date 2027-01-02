@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getCorrectEditionUrl,
+  getCreateSeriesUrl,
   getGetEditionUrl,
   getSearchAuthorsUrl,
   getSearchEditionsUrl,
@@ -42,6 +43,7 @@ const seriesUrl = searchUrl(getSearchSeriesUrl({ q: '' }));
 const editionPath = getGetEditionUrl(':id');
 const correctionPath = getCorrectEditionUrl(':id');
 const placePath = getSetEditionSeriesUrl(':id', ':seriesId');
+const seriesCreationPath = apiUrl(getCreateSeriesUrl());
 
 const AUTHOR_NAMES: Record<string, string> = { herbert: 'Frank Herbert', brian: 'Brian Herbert' };
 
@@ -85,6 +87,7 @@ function fakeApi(books: Edition[], { more = false, takesIsbn = true } = {}) {
     }),
     http.get(authorsUrl, () => HttpResponse.json([{ id: 'brian', name: 'Brian Herbert' }])),
     http.get(seriesUrl, () => HttpResponse.json([{ id: 'dune', name: 'Dune saga' }])),
+    http.post(seriesCreationPath, () => HttpResponse.json({ id: 'dune', name: 'Dune saga' })),
     http.put(apiUrl(placePath), async ({ request, params: { id, seriesId } }) => {
       const place = (await request.json()) as SeriesPlace;
       held.places.push(place);
