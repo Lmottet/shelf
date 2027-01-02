@@ -46,7 +46,7 @@ struct Scheduled {
     /// The last change of the start, the place or the link.
     changed_at: Option<OffsetDateTime>,
     cancelled_at: Option<OffsetDateTime>,
-    club_id: Option<Uuid>,
+    club_id: Uuid,
 }
 
 /// A Guild with book club on.
@@ -82,7 +82,7 @@ struct Claimed {
 
 /// Which Meetings concern a Guild. Today all of them do.
 fn concerns(guild: &Guild, meeting: &Scheduled) -> bool {
-    meeting.club_id == Some(guild.club_id)
+    meeting.club_id == guild.club_id
 }
 
 /// Every post the Meeting plans, sent or not.

@@ -274,14 +274,15 @@ async fn the_scrub_rewrites_every_column_listed_as_scrubbed(pool: PgPool) {
                  now(), now());
          UPDATE blog_posts
          SET poster_image_id = '00000000-0000-7000-8000-000000000009', poster_alt = 'REAL alt';
-         INSERT INTO meetings
-           (id, starts_at, place, link, description, created_by, created_at, schedule_set_at,
-            updated_at)
-         VALUES ('00000000-0000-7000-8000-00000000000b', now(), 'REAL address',
-                 'https://example.test/REAL', 'REAL plans',
-                 '00000000-0000-7000-8000-000000000001', now(), now(), now());
          INSERT INTO book_clubs (id, name, created_at, updated_at)
          VALUES ('00000000-0000-7000-8000-00000000000c', 'REAL readers', now(), now());
+         INSERT INTO meetings
+           (id, starts_at, place, link, description, created_by, created_at, schedule_set_at,
+            updated_at, club_id)
+         VALUES ('00000000-0000-7000-8000-00000000000b', now(), 'REAL address',
+                 'https://example.test/REAL', 'REAL plans',
+                 '00000000-0000-7000-8000-000000000001', now(), now(), now(),
+                 '00000000-0000-7000-8000-00000000000c');
          INSERT INTO discord_links (user_id, discord_id, discord_name, created_at)
          VALUES ('00000000-0000-7000-8000-000000000002', 2, 'REAL handle', now()),
                 ('00000000-0000-7000-8000-000000000001', 3, 'Kept handle', now());

@@ -1001,3 +1001,39 @@ async fn an_item_keeps_its_current_reading_through_every_write(pool: PgPool) {
     assert_kept(&pool).await;
     assert_eq!(status_of(&u, &u.ann, &item).await, "not_started");
 }
+
+/// The item is taken before the Reading, as removing the item takes them.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_reading_write_waits_for_its_item_without_holding_the_reading(pool: PgPool) {
+    let u = users(pool).await;
+    let item = add_item(&u, &u.ann, BOOK, "owned").await;
+    let id = create_reading(&u, &u.ann, &item, json!({ "started_on": "2026-01-05" })).await;
+    let db = &u.app.db;
+    let mut held = db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM library_items WHERE id = $1::uuid FOR UPDATE")
+        .bind(&item)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+
+    let finish = edit(
+        &u,
+        Some(&u.ann),
+        &item,
+        &id,
+        json!({ "finished_on": "2026-01-09" }),
+    );
+    let carry_on = async {
+        until_blocked(db, "the finish").await;
+        let free = sqlx::query("SELECT id FROM readings WHERE id = $1::uuid FOR UPDATE NOWAIT")
+            .bind(&id)
+            .fetch_one(db)
+            .await;
+        held.commit().await.unwrap();
+        free
+    };
+    let ((status, body), free) = tokio::join!(finish, carry_on);
+
+    assert!(free.is_ok(), "{free:?}");
+    assert_eq!(status, 200, "{body}");
+}

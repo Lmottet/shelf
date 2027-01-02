@@ -350,6 +350,58 @@ async fn changing_a_readings_dates_leaves_its_entries(pool: PgPool) {
     assert_eq!(list[1]["on"], "2026-01-07", "{list}");
 }
 
+/// The entry Finish added is the owner's once they change it: it no longer
+/// follows the finish date, nor goes when the Reading is resumed.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn an_edited_finish_entry_is_kept_and_not_moved(pool: PgPool) {
+    let book = book(pool, "physical", PAGES).await;
+    for change in [json!({ "position": 287 }), json!({ "on": "2026-01-08" })] {
+        book.finish("2026-01-09").await;
+        let added = book.list().await[0].clone();
+        let path = book.entry_path(&added);
+        let (status, edited) = book.call("PATCH", &path, Some(change)).await;
+        assert_eq!(status, 200, "{edited}");
+
+        book.finish("2026-01-10").await;
+        assert_eq!(book.list().await[0], edited);
+        change_reading(
+            &book.u,
+            &book.u.ann,
+            &book.item,
+            &book.reading,
+            json!({ "finished_on": null }),
+        )
+        .await;
+        assert_eq!(book.list().await, json!([edited]));
+
+        let (status, _) = book.call("DELETE", &path, None).await;
+        assert_eq!(status, 204);
+    }
+}
+
+/// Saving the entry Finish added with nothing changed leaves it Finish's.
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_finish_entry_saved_unchanged_still_goes_on_resume(pool: PgPool) {
+    let book = book(pool, "physical", PAGES).await;
+    book.finish("2026-01-09").await;
+    let added = book.list().await[0].clone();
+    let unchanged = json!({ "position": added["position"], "on": added["on"] });
+    let (status, body) = book
+        .call("PATCH", &book.entry_path(&added), Some(unchanged))
+        .await;
+    assert_eq!(status, 200, "{body}");
+
+    change_reading(
+        &book.u,
+        &book.u.ann,
+        &book.item,
+        &book.reading,
+        json!({ "finished_on": null }),
+    )
+    .await;
+    assert_eq!(book.list().await, json!([]));
+}
+
 // ---- Closed Readings, edits and deletes ---------------------------------------
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

@@ -13,4 +13,5 @@ export const Source = {
   google: 'google',
   manual: 'manual',
   bnf: 'bnf',
+  audible: 'audible',
 } as const;

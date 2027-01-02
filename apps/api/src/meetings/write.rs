@@ -240,7 +240,6 @@ pub(crate) async fn delete(
     )
     .fetch_optional(&mut *tx)
     .await?
-    .flatten()
     .ok_or(ApiError::NotFound)?;
     require(&mut tx, BookClubId::from(club), user.id, For::Organisers).await?;
     sqlx::query!("DELETE FROM meetings WHERE id = $1", id.get())

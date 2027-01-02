@@ -10,7 +10,7 @@ use super::{
     ContentWrite,
     scope::{Scope, Shown, replace_links},
 };
-use crate::discord::{posts::MESSAGE_CHARS, reactions::can_match};
+use crate::discord::reactions::can_match;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
@@ -133,9 +133,7 @@ impl TriggerInput {
         if keywords.is_empty() || keywords.len() > MAX_KEYWORDS {
             return Err(refused());
         }
-        let reply = text::typed(&self.reply, MESSAGE_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("reply must be 1 to {MESSAGE_CHARS} characters"))
-        })?;
+        let reply = super::message("reply", &self.reply)?;
         Ok(Written {
             keywords,
             reply,

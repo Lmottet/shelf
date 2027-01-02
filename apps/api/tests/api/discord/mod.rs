@@ -491,7 +491,6 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
             reactions_enabled: false,
             birthdays_enabled: false,
             songs_enabled: false,
-            book_club_enabled: false,
             post_channel_id: None,
             silenced_until: None,
             next_song_at: None,
@@ -511,7 +510,8 @@ async fn the_bot_reads_settings_from_memory_and_reloads_them(pool: PgPool) {
     )
     .await;
     assert_eq!(status, 200);
-    assert!(settings(&u, BOOK_GUILD).await.unwrap().book_club_enabled);
+    // Held again from this read on.
+    settings(&u, BOOK_GUILD).await;
 
     // A change the API did not make is seen after 5 minutes.
     sqlx::query("UPDATE guilds SET reactions_enabled = true")

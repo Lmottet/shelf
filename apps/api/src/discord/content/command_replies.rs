@@ -11,14 +11,12 @@ use super::{
     ContentWrite, reply_commands,
     scope::{Scope, Shown, replace_links},
 };
-use crate::discord::posts::MESSAGE_CHARS;
 use crate::{
     auth::AdminUser,
     error::{ApiError, Problem},
     extract::{Json, Path},
     ids::CommandReplyId,
     state::AppState,
-    text,
 };
 
 /// A Command reply as the bot holds it.
@@ -136,9 +134,7 @@ impl CommandReplyInput {
             .into_iter()
             .find(|(name, _)| *name == self.command)
             .ok_or_else(|| ApiError::Validation("command names no such command".into()))?;
-        let reply = text::typed(&self.reply, MESSAGE_CHARS).ok_or_else(|| {
-            ApiError::Validation(format!("reply must be 1 to {MESSAGE_CHARS} characters"))
-        })?;
+        let reply = super::message("reply", &self.reply)?;
         Ok(Written {
             command,
             reply,

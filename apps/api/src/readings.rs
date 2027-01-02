@@ -31,6 +31,7 @@ use crate::{
     ids::{EditionId, LibraryItemId, ReadingId},
     items::{Outcome, require_own_item},
     progress::{self, Progress},
+    reading_access,
     reading_days::Span,
     sittings,
     state::AppState,
@@ -254,6 +255,7 @@ pub(crate) async fn create_reading(
     let now = state.clock.now();
     let id = ReadingId::new();
     let mut tx = state.db.begin().await?;
+    reading_access::hold_item(&mut tx, user.id, item).await?;
     let reading = reading_query!(
         "INSERT INTO readings AS r
              (id, library_item_id, started_on, finished_on, outcome, created_at, updated_at)
@@ -386,6 +388,7 @@ pub(crate) async fn update_reading(
     let mut tx = state.db.begin().await?;
     // Ending a Reading writes a Sitting, so the User's turn comes first.
     sittings::lock_sitter(&mut tx, user.id).await?;
+    reading_access::hold_item(&mut tx, user.id, item).await?;
     let current = reading_query!(
         "SELECT",
         "FROM readings r
@@ -466,6 +469,8 @@ pub(crate) async fn remove_reading(
     State(state): State<AppState>,
     Path((item, reading)): Path<(LibraryItemId, ReadingId)>,
 ) -> Result<StatusCode, ApiError> {
+    let mut tx = state.db.begin().await?;
+    reading_access::hold_item(&mut tx, user.id, item).await?;
     let done = sqlx::query!(
         "DELETE FROM readings r USING library_items i
          WHERE r.id = $1 AND r.library_item_id = $2
@@ -474,11 +479,12 @@ pub(crate) async fn remove_reading(
         item.get(),
         user.id.get(),
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
