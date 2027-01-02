@@ -230,7 +230,7 @@ function Leave({ club }: Readonly<{ club: BookClub }>) {
     <div className='flex flex-col items-start gap-3 border-t pt-5'>
       {failure ? <ErrorAlert>{t(errorMessageKey(failure))}</ErrorAlert> : null}
       <div className='flex flex-wrap gap-3'>
-        {viewerId && club.joined && !isLastOrganiser ? (
+        {viewerId && !isLastOrganiser && club.joined ? (
           <ConfirmDialog
             trigger={<Button variant='outline'>{t('club.leave')}</Button>}
             title={t('club.leaveTitle', { club: club.name })}
