@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, club_id AS \"club_id!\",\n                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS \"club_name!\",\n                      starts_at, ends_at, place, link, description, cancelled_at FROM meetings\n         WHERE id = $1 AND EXISTS (SELECT 1 FROM book_club_people p\n                                   WHERE p.club_id = meetings.club_id AND p.user_id = $2)",
+  "query": "INSERT INTO meetings\n             (id, starts_at, ends_at, place, link, description, created_by, created_at,\n              schedule_set_at, updated_at, club_id)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8, $9)\n         RETURNING id, club_id,\n                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS \"club_name!\",\n                      starts_at, ends_at, place, link, description, cancelled_at ",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "club_id!",
+        "name": "club_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -101,12 +101,19 @@
     "parameters": {
       "Left": [
         "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Timestamptz",
         "Uuid"
       ]
     },
     "nullable": [
       false,
-      true,
+      false,
       null,
       false,
       true,
@@ -116,5 +123,5 @@
       true
     ]
   },
-  "hash": "b9f2c25028532fb443bbbb6b2b317169a0b544cf9b7781fd70e9c81efeb92d6f"
+  "hash": "d899aa2425f9e61963d35d4e699add90005e08d85807c639466077ca83eac3c7"
 }

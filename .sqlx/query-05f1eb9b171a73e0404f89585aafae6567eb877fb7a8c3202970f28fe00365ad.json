@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE meetings SET cancelled_at = $2, updated_at = $2 WHERE id = $1 RETURNING id, club_id AS \"club_id!\",\n                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS \"club_name!\",\n                      starts_at, ends_at, place, link, description, cancelled_at ",
+  "query": "UPDATE meetings SET cancelled_at = $2, updated_at = $2 WHERE id = $1 RETURNING id, club_id,\n                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS \"club_name!\",\n                      starts_at, ends_at, place, link, description, cancelled_at ",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "club_id!",
+        "name": "club_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -106,7 +106,7 @@
     },
     "nullable": [
       false,
-      true,
+      false,
       null,
       false,
       true,
@@ -116,5 +116,5 @@
       true
     ]
   },
-  "hash": "b8c2e032536f0b6167edc8ab0ca3091f7c6dd35a28b33470783032753b3462b1"
+  "hash": "05f1eb9b171a73e0404f89585aafae6567eb877fb7a8c3202970f28fe00365ad"
 }

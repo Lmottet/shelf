@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,\n                changed_start, changed_place, changed_link, cancelled_at, club_id\n         FROM meetings WHERE starts_at > $1 AND club_id IS NOT NULL ORDER BY starts_at, id",
+  "query": "SELECT id, starts_at, place, link, created_by, created_at, schedule_set_at, changed_at,\n                changed_start, changed_place, changed_link, cancelled_at, club_id\n         FROM meetings WHERE starts_at > $1 ORDER BY starts_at, id",
   "describe": {
     "columns": [
       {
@@ -165,8 +165,8 @@
       false,
       false,
       true,
-      true
+      false
     ]
   },
-  "hash": "8c7640302fa4700908ff991bfdbfce995835d28b9375449505b8f81c50ea70f1"
+  "hash": "facfc9a83fa67539d0791e3cf9005d1847642a9ddf63498a26eb4a9ea55b5040"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE meetings\n         SET starts_at = $2, ends_at = $3, place = $4, link = $5, description = $6,\n             schedule_set_at = $7, changed_at = $8, changed_start = $9, changed_place = $10,\n             changed_link = $11, updated_at = $12\n         WHERE id = $1\n         RETURNING id, club_id AS \"club_id!\",\n                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS \"club_name!\",\n                      starts_at, ends_at, place, link, description, cancelled_at ",
+  "query": "SELECT id, club_id,\n                      (SELECT b.name FROM book_clubs b WHERE b.id = club_id) AS \"club_name!\",\n                      starts_at, ends_at, place, link, description, cancelled_at FROM meetings\n         WHERE EXISTS (SELECT 1 FROM book_club_people p\n                       WHERE p.club_id = meetings.club_id AND p.user_id = $2)\n         ORDER BY starts_at > $1 DESC, CASE WHEN starts_at > $1 THEN starts_at END,\n                  starts_at DESC, id",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "club_id!",
+        "name": "club_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -100,23 +100,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Timestamptz",
-        "Timestamptz",
-        "Text",
-        "Text",
-        "Text",
-        "Timestamptz",
-        "Timestamptz",
-        "Bool",
-        "Bool",
-        "Bool",
-        "Timestamptz"
+        "Uuid"
       ]
     },
     "nullable": [
       false,
-      true,
+      false,
       null,
       false,
       true,
@@ -126,5 +116,5 @@
       true
     ]
   },
-  "hash": "abb41a2508fd37958f13d81150628ccfbe8161e8e6af8bab94f022df0869529b"
+  "hash": "319ecaae7d3a6ed5b2e679453bf1078adb4ddbd428d85afb86170d16614f95a3"
 }
