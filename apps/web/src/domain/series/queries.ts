@@ -43,11 +43,10 @@ export function useSetSeries(editionId: string) {
   return useMutation({
     meta: { modifies: ['series'], awaited: true },
     mutationFn: async ({ seriesId, name = '', place }: { seriesId?: string; name?: string; place: SeriesPlace }) => {
+      // The API answers the Series that has the name, where there is one.
       let id = seriesId;
       if (id === undefined) {
-        const found = await unwrap(searchSeries({ q: name }));
-        const same = found.find((series) => isSameSeries(series.name, name));
-        const series = same ?? (await unwrap(createSeries({ name })));
+        const series = await unwrap(createSeries({ name }));
         id = series.id;
       }
       return unwrap(setEditionSeries(editionId, id, place));

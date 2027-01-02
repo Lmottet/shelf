@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AdminUser, AuthUser},
+    authors::links,
     blog,
     editions::{self, Edition, Language},
     error::{ApiError, Problem},
@@ -34,13 +35,14 @@ pub(crate) struct Series {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SeriesName {
-    /// Not blank, at most 500 characters. Another Series may already have it.
+    /// Not blank, at most 500 characters.
     name: String,
 }
 
-/// Create a Series.
+/// Find or create a Series by name.
 ///
-/// Any User may, and the name need not be new: two Series may share one.
+/// Any User may. A Series that has the name, case, accents and spacing aside,
+/// is answered in place of a new one, the oldest of several.
 #[utoipa::path(
     post,
     operation_id = "create_series",
@@ -48,6 +50,7 @@ pub(crate) struct SeriesName {
     tag = "series",
     request_body = SeriesName,
     responses(
+        (status = 200, description = "The Series that already has the name", body = Series),
         (status = 201, description = "The new Series", body = Series),
         (status = 422, description = "The name is blank or over 500 characters", body = Problem, content_type = "application/problem+json"),
     )
@@ -58,6 +61,20 @@ pub(crate) async fn create(
     Json(input): Json<SeriesName>,
 ) -> Result<(StatusCode, Json<Series>), ApiError> {
     let name = Name::typed(&input.name, "name")?;
+    let mut tx = state.db.begin().await?;
+    // As a scan or an import does: two requests for one name take turns.
+    links::lock(&mut tx).await?;
+    if let Some(known) = seed::lock_by_name(&mut tx, &name).await? {
+        let series = sqlx::query_as!(
+            Series,
+            "SELECT id, name FROM series WHERE id = $1",
+            known.get(),
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        return Ok((StatusCode::OK, Json(series)));
+    }
     let id = SeriesId::new().get();
     sqlx::query!(
         "INSERT INTO series (id, name, created_at, updated_at) VALUES ($1, $2, $3, $3)",
@@ -65,8 +82,9 @@ pub(crate) async fn create(
         name.as_str(),
         state.clock.now(),
     )
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
     let name = name.into_inner();
     Ok((StatusCode::CREATED, Json(Series { id, name })))
 }

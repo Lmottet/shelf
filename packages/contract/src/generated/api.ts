@@ -12004,6 +12004,11 @@ export const searchSeries = async (params: SearchSeriesParams, options?: Paramet
 
 
 
+export type createSeriesResponse200 = {
+  data: Series
+  status: 200
+}
+
 export type createSeriesResponse201 = {
   data: Series
   status: 201
@@ -12054,7 +12059,7 @@ export type createSeriesResponse503 = {
   status: 503
 }
 
-export type createSeriesResponseSuccess = (createSeriesResponse201) & {
+export type createSeriesResponseSuccess = (createSeriesResponse200 | createSeriesResponse201) & {
   headers: Headers;
 };
 export type createSeriesResponseError = (createSeriesResponse400 | createSeriesResponse401 | createSeriesResponse403 | createSeriesResponse413 | createSeriesResponse415 | createSeriesResponse422 | createSeriesResponse429 | createSeriesResponse500 | createSeriesResponse503) & {
@@ -12072,8 +12077,9 @@ export const getCreateSeriesUrl = () => {
 }
 
 /**
- * Any User may, and the name need not be new: two Series may share one.
- * @summary Create a Series.
+ * Any User may. A Series that has the name, case, accents and spacing aside,
+ * is answered in place of a new one, the oldest of several.
+ * @summary Find or create a Series by name.
  */
 export const createSeries = async (seriesName: SeriesName, options?: Parameters<typeof kyFetch>[1]): Promise<createSeriesResponse> => {
 

@@ -249,7 +249,10 @@ async fn lock_by_key(
 
 /// The oldest Series bearing this name (the database's `match_key`). All that
 /// bear it are locked, in id order, and waited for as in [`lock_by_key`].
-async fn lock_by_name(tx: &mut PgConnection, name: &Name) -> Result<Option<SeriesId>, ApiError> {
+pub(super) async fn lock_by_name(
+    tx: &mut PgConnection,
+    name: &Name,
+) -> Result<Option<SeriesId>, ApiError> {
     loop {
         let mut attempt = tx.begin().await?;
         let held = sqlx::query!(

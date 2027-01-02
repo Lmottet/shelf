@@ -17886,8 +17886,8 @@
         "tags": [
           "series"
         ],
-        "summary": "Create a Series.",
-        "description": "Any User may, and the name need not be new: two Series may share one.",
+        "summary": "Find or create a Series by name.",
+        "description": "Any User may. A Series that has the name, case, accents and spacing aside,\nis answered in place of a new one, the oldest of several.",
         "operationId": "create_series",
         "requestBody": {
           "content": {
@@ -17900,6 +17900,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "The Series that already has the name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          },
           "201": {
             "description": "The new Series",
             "content": {
@@ -24996,7 +25006,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Not blank, at most 500 characters. Another Series may already have it."
+            "description": "Not blank, at most 500 characters."
           }
         },
         "additionalProperties": false
