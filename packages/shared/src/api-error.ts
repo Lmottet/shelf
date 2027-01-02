@@ -110,13 +110,18 @@ export function createUnwrap({ onUnauthorized }: UnwrapOptions): Unwrap {
   };
 }
 
-/** The method and the path's template: the ids, years and slugs of the contract's paths stand for themselves. */
+/**
+ * The contract's templates whose parameter is not a UUID: nothing in a path tells it apart from a
+ * fixed part. A test holds this list to `openapi.json`.
+ */
+const NAMED = ['/blog/posts/{slug}', '/editions/by-asin/{asin}', '/me/reading-goals/{year}'].map(
+  (template) => [new RegExp(`^${template.replace(/\{\w+\}/, '[^/]+')}`), template] as const,
+);
+
+/** The method and the path's template: the ids, years, ASINs and slugs of the contract's paths stand for themselves. */
 function operationOf({ method, path }: NonNullable<ContractResult['request']>): string {
-  const template = (path.split('?', 1)[0] ?? '')
-    .replaceAll(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi, '{id}')
-    .replace(/^\/blog\/posts\/[^/]+/, '/blog/posts/{slug}')
-    .replace(/^\/editions\/by-asin\/[^/]+/, '/editions/by-asin/{asin}')
-    .replace(/^\/me\/reading-goals\/\d+/, '/me/reading-goals/{year}');
+  let template = (path.split('?', 1)[0] ?? '').replaceAll(/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi, '{id}');
+  for (const [pattern, named] of NAMED) template = template.replace(pattern, () => named);
   return `${method} ${template}`;
 }
 
