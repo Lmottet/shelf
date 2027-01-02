@@ -1091,7 +1091,7 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
     let mut want = json!([
         {
             "id": second,
-            "recorded_by_you": false,
+            "is_own": false,
             "direction": "lent",
             "user": null,
             "name": "Aunt Jo",
@@ -1100,7 +1100,7 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
         },
         {
             "id": first,
-            "recorded_by_you": false,
+            "is_own": false,
             "direction": "lent",
             "user": { "id": bob, "display_name": "Bob" },
             "name": null,
@@ -1116,7 +1116,7 @@ async fn every_member_reads_who_an_item_was_lent_to_and_since_when(pool: PgPool)
     }
     // Its owner recorded them, and so may correct them.
     for loan in want.as_array_mut().unwrap() {
-        loan["recorded_by_you"] = json!(true);
+        loan["is_own"] = json!(true);
     }
     assert_eq!(
         viewed(&u, Some(&u.ann), &library, &owned).await,
@@ -1138,7 +1138,7 @@ async fn a_member_reads_who_a_borrowed_item_came_from(pool: PgPool) {
     let item = take(&u, &u.bob, &linked).await;
     let from_ann = json!({
         "id": linked,
-        "recorded_by_you": false,
+        "is_own": false,
         "direction": "received",
         "user": { "id": ann, "display_name": "Ann" },
         "name": null,
@@ -1160,11 +1160,26 @@ async fn a_member_reads_who_a_borrowed_item_came_from(pool: PgPool) {
     assert_eq!(loans[1]["id"], linked.as_str());
     assert_eq!(loans[1]["user"]["id"], ann.as_str());
 
-    // The item's owner reads both, and recorded only the one from outside the app.
+    // The item's owner reads both: only the one from outside the app is theirs.
     let (status, loans) = viewed(&u, Some(&u.bob), &library, &item).await;
     assert_eq!(status, 200, "{loans}");
-    assert_eq!(loans[0]["recorded_by_you"], true);
-    assert_eq!(loans[1]["recorded_by_you"], false);
+    assert_eq!(loans[0]["is_own"], true);
+    assert_eq!(loans[1]["is_own"], false);
+}
+
+#[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]
+async fn a_loan_its_borrower_entered_is_still_the_lenders(pool: PgPool) {
+    let u = users(pool).await;
+    let (ann, _, _, item) = bob_has_anns_book(&u).await;
+    let library = library_id(&u, &u.bob).await;
+    let (status, made) = record(&u, &item, &ann).await;
+    assert_eq!(status, 201, "{made}");
+
+    for (viewer, is_own) in [(&u.bob, false), (&u.ann, true)] {
+        let (status, loans) = viewed(&u, Some(viewer), &library, &item).await;
+        assert_eq!(status, 200, "{loans}");
+        assert_eq!(loans[0]["is_own"], is_own, "{loans}");
+    }
 }
 
 #[sqlx::test(migrator = "shelf_api::db::MIGRATOR")]

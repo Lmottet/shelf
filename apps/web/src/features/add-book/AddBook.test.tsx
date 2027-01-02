@@ -525,8 +525,8 @@ describe('a borrowed add refused because the book is already borrowed', () => {
   const edition = anEdition();
   const item: OwnLibraryItem = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
   const aMember = { id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' }, borrowed_item_id: item.id };
-  const byName = { id: 'loan-2', recorded_by_you: true, direction: 'received', name: 'Ana' };
-  const byMember = { id: 'loan-1', recorded_by_you: false, direction: 'received', user: aMember.lender };
+  const byName = { id: 'loan-2', is_own: true, direction: 'received', name: 'Ana' };
+  const byMember = { id: 'loan-1', is_own: false, direction: 'received', user: aMember.lender };
 
   const urlItemLoans = apiUrl(itemLoansUrl(item.id));
 

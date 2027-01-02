@@ -50,15 +50,15 @@ const line = (loan: ItemLoan): LoanLine => {
     id: loan.id,
     way,
     who: loan.user?.display_name ?? loan.name ?? '',
-    borrowerId: loan.recorded_by_you ? (loan.user?.id ?? null) : null,
+    borrowerId: loan.is_own ? (loan.user?.id ?? null) : null,
     started_on: loan.started_on,
     returned_on: loan.returned_on,
-    whoCanChange: loan.recorded_by_you ? editable : null,
+    whoCanChange: loan.is_own ? editable : null,
     isShared: Boolean(loan.user),
   };
 };
 
-/** The Loans of your item, whoever recorded them. */
+/** The Loans of your item, whoever entered them. */
 function useLoans(item: OwnLibraryItem) {
   const loans = useItemLoans(item.id);
   return {

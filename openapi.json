@@ -22601,7 +22601,7 @@
         "description": "A Loan on an item of any Library, as a viewer sees it. The Edition is the\nitem's.",
         "required": [
           "id",
-          "recorded_by_you",
+          "is_own",
           "direction"
         ],
         "properties": {
@@ -22613,16 +22613,16 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_own": {
+            "type": "boolean",
+            "description": "It is one of your own Loans, recorded on an item of yours whichever of\nyou entered it: you say who it is with, and it goes with your item."
+          },
           "name": {
             "type": [
               "string",
               "null"
             ],
             "description": "The name of someone outside the app, as the item's owner typed it, or\nthe last display name of a borrower who has since been removed."
-          },
-          "recorded_by_you": {
-            "type": "boolean",
-            "description": "You recorded it, so you may correct or delete it."
           },
           "returned_on": {
             "type": [

@@ -67,7 +67,7 @@ function reads(item: OwnLibraryItem, { quotes = [], holders = nobody }: { quotes
 /** A Loan a member recorded having lent you, as the read of your item shows it. */
 const fromMember = (item: OwnLibraryItem, changes: Partial<ItemLoan> = {}) =>
   get(itemLoansUrl(item.id), () =>
-    HttpResponse.json([{ id: 'loan-1', recorded_by_you: false, direction: 'received', user: { id: 'u2', display_name: 'Lou' }, ...changes }]),
+    HttpResponse.json([{ id: 'loan-1', is_own: false, direction: 'received', user: { id: 'u2', display_name: 'Lou' }, ...changes }]),
   );
 
 const open = (item: OwnLibraryItem, search = '') => renderApp(`/books/${item.edition.id}${search}`, en);
@@ -709,7 +709,7 @@ describe('What a book page does with what was typed', () => {
 
   it('keeps a typed name as typed, even when a member has the same one', async () => {
     const item = anItem('Kindred');
-    const loan: ItemLoan = { id: 'loan-1', recorded_by_you: true, direction: 'lent', name: 'Grace' };
+    const loan: ItemLoan = { id: 'loan-1', is_own: true, direction: 'lent', name: 'Grace' };
     fakeLibrary(item);
     reads(item);
     server.use(
@@ -727,7 +727,7 @@ describe('What a book page does with what was typed', () => {
 
   it('refuses a return after today', async () => {
     const item = anItem('Kindred');
-    const loan: ItemLoan = { id: 'loan-1', recorded_by_you: true, direction: 'lent', name: 'Lou' };
+    const loan: ItemLoan = { id: 'loan-1', is_own: true, direction: 'lent', name: 'Lou' };
     fakeLibrary(item);
     reads(item);
     server.use(

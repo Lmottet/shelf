@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.library_item_id = $1 AS \"own!\",\n                  l.user_id = $2 AS \"recorded_by_you!\",\n                  l.direction AS \"direction: LoanDirection\", l.counterparty_name,\n                  l.started_on AS \"started_on: Day\", l.returned_on AS \"returned_on: Day\",\n                  u.id AS \"user_id?\", u.display_name::text AS display_name\n           FROM loans l\n           LEFT JOIN users u ON u.id =\n               CASE WHEN l.library_item_id = $1 THEN l.borrower_id ELSE l.user_id END\n           WHERE l.library_item_id = $1 OR l.borrower_item_id = $1\n           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC",
+  "query": "SELECT l.id, l.library_item_id = $1 AS \"own!\",\n                  l.user_id = $2 AS \"is_own!\",\n                  l.direction AS \"direction: LoanDirection\", l.counterparty_name,\n                  l.started_on AS \"started_on: Day\", l.returned_on AS \"returned_on: Day\",\n                  u.id AS \"user_id?\", u.display_name::text AS display_name\n           FROM loans l\n           LEFT JOIN users u ON u.id =\n               CASE WHEN l.library_item_id = $1 THEN l.borrower_id ELSE l.user_id END\n           WHERE l.library_item_id = $1 OR l.borrower_item_id = $1\n           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC",
   "describe": {
     "columns": [
       {
@@ -22,7 +22,7 @@
       },
       {
         "ordinal": 2,
-        "name": "recorded_by_you!",
+        "name": "is_own!",
         "type_info": "Bool",
         "origin": "Expression"
       },
@@ -106,5 +106,5 @@
       null
     ]
   },
-  "hash": "4ca4d8a8eb668dec3898bca7acb1802e7dbdc17bd354f7477c96720b23327027"
+  "hash": "45c00516bfc43d309fde175131d92bedfee9ffef6e1952c3686abbe9fa00ba72"
 }

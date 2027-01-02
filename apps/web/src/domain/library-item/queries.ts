@@ -191,8 +191,8 @@ export function useFindLosses(item: OwnLibraryItem) {
       now.tags.length > 0 ? ('tags' as const) : null,
       now.reading_status === 'not_started' ? null : ('readings' as const),
       quotes.length > 0 ? ('quotes' as const) : null,
-      // A Loan its lender recorded is theirs and stays: it is only said to be open.
-      loans.some((loan) => loan.recorded_by_you) ? ('loans' as const) : null,
+      // A Loan on its lender's item is theirs and stays: it is only said to be open.
+      loans.some((loan) => loan.is_own) ? ('loans' as const) : null,
     ].filter((loss) => loss !== null);
     const isOpen = loans.some((loan) => !loan.returned_on);
     let openLoan: 'lent' | 'borrowed' | null = null;
