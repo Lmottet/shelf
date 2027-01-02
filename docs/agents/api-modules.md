@@ -54,6 +54,7 @@ The order every transaction follows is in `AGENTS.md`, "Lock order". The detail 
 
 - A step may be skipped, never taken after a later one: nothing locks a target or a Post while holding a Meeting.
 - A Sitting write, and a Reading edit since it may stop one, locks the writer's `users` row (`FOR NO KEY UPDATE`), then the Reading's: one User's Sittings are written in turn, so that the overlap check holds.
+- A write of a Reading locks its Library Item (`reading_access::hold_item`) before any Reading: after the User's row where it takes that one, and before Sittings. Removing an item takes the same order, through its cascade.
 - A Library Item's row is locked before its Loans' rows (the direction a removal cascades): whatever starts or reopens a Loan, or changes an item's ownership, takes `items::lock_own_item` first (`items::borrow` is the exception: its upsert locks the row).
 - Loan writes lock the User a Loan names (both Users, in id order, when a borrower records it), then item rows in id order, then Loans. Where the Loan says which item or Edition, it is read unlocked first and checked again once locked. A reopen also looks at the linked item with the Loan held, for a link made since it read: that lock never waits (`SKIP LOCKED`).
 - Removing a User keeps that order: it locks them, then (the `users_keep_borrower_name` trigger) their items and the Loans on those items or naming them, each set in id order, before anything is changed.

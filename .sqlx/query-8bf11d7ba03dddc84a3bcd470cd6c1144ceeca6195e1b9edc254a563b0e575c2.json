@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT source = 'manual' AS \"manual!\" FROM editions WHERE id = $1",
+  "query": "SELECT source IN ('manual', 'audible') AS \"manual!\" FROM editions WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "361df446fde5c11225a18f1bbb1561844ee566ca70d738b9fef899ab36cabb5f"
+  "hash": "8bf11d7ba03dddc84a3bcd470cd6c1144ceeca6195e1b9edc254a563b0e575c2"
 }

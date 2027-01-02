@@ -13,12 +13,30 @@ pub(crate) mod songs;
 pub(crate) mod triggers;
 mod write;
 
+use crate::{discord::posts::MESSAGE_CHARS, error::ApiError, text};
+
 pub(super) use cache::Cache;
 pub(crate) use cache::{Content, changed, content};
 pub(crate) use write::ContentWrite;
 
 /// What the bot posts when it has nothing to say.
 pub(crate) const CONFUSED_GIF: &str = "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyZDRwN2V5aTgxYTB1bnNtMXAycXM1MjI2MDRreW8zeGNlZGZiOWwwbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/xT0xeuOy2Fcl9vDGiA/giphy.gif";
+
+/// A text the bot posts, as typed in `field`.
+fn message(field: &str, raw: &str) -> Result<String, ApiError> {
+    text::typed(raw, MESSAGE_CHARS).ok_or_else(|| {
+        ApiError::Validation(format!("{field} must be 1 to {MESSAGE_CHARS} characters"))
+    })
+}
+
+/// An entry's name: one line, since a list gives each its own.
+fn name_line(raw: &str, max: usize) -> Result<String, ApiError> {
+    text::typed(raw, max)
+        .filter(|name| !name.chars().any(char::is_control))
+        .ok_or_else(|| {
+            ApiError::Validation(format!("name must be 1 to {max} characters on one line"))
+        })
+}
 
 /// One of `choices`, each as likely as the next; `None` when there is none.
 pub(crate) fn any_of<T>(choices: &[T]) -> Option<&T> {
