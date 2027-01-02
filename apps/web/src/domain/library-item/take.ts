@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { Edition, NewLoan, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 import { ApiError } from '@shelf/shared';
 
+import { partyName } from '@/domain/loan/party';
 import { useAddBorrowedItem, useReadBorrowed, useReadOpenLoan, useStartLoanOn } from '@/domain/loan/queries';
 
 import { useAddItem, useOwnAsBorrowed, useOwnAsOwned, useReadOwnItems } from './queries';
@@ -77,8 +78,8 @@ function useTakeLoan() {
 
   return async (editionId: string): Promise<Taken | undefined> => {
     const loans = await readBorrowed();
-    const found = loans.find((other) => other.edition.id === editionId && !other.returned_on && !other.borrowed_item_id);
-    return found && { item: await borrowedAdder.mutateAsync(found.id), loan: { lenderName: found.lender.display_name ?? null } };
+    const found = loans.find((other) => other.edition.id === editionId && !other.returned_on && !other.library_item_id);
+    return found && { item: await borrowedAdder.mutateAsync(found.id), loan: { lenderName: partyName(found.other) || null } };
   };
 }
 

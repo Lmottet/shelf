@@ -15,7 +15,7 @@ import {
   getStartLoanUrl,
   getUpdateLibraryItemUrl,
 } from '@shelf/contract';
-import type { BorrowedLoan, Edition, LookupResult, Ownership, OwnLibraryItem } from '@shelf/contract/model';
+import type { Edition, Loan, LookupResult, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
 import { anItem, fakeLibrary } from '@/test/library';
@@ -68,7 +68,7 @@ function addHandler(held: { items: OwnLibraryItem[] }, edition: Edition) {
   return sent;
 }
 
-const borrowedLoans = (loans: BorrowedLoan[] = []) => http.get(urlListBorrowedLoans, () => HttpResponse.json(loans));
+const borrowedLoans = (loans: Loan[] = []) => http.get(urlListBorrowedLoans, () => HttpResponse.json(loans));
 
 /** Who owns a book, and whether their copy is out. */
 const anOwner = (id: string, name: string, isLent = false) => ({ user: { id, display_name: name }, library_id: id, item_id: id, lent: isLent });
@@ -233,7 +233,7 @@ describe('a borrowed book', () => {
     lookupAnswers(found(edition));
     const item = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
     server.use(
-      borrowedLoans([{ id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' } }]),
+      borrowedLoans([{ id: 'loan-1', edition, way: 'borrowed', is_own: false, other: { kind: 'user', id: 'u2', display_name: 'Marc' } }]),
       http.post(urlAddBorrowedItem, () => HttpResponse.json(item, { status: 201 })),
     );
     const { user } = renderApp(`/library/add?isbn=${ISBN}`, en);
@@ -524,9 +524,16 @@ describe('an add refused because the book got there first', () => {
 describe('a borrowed add refused because the book is already borrowed', () => {
   const edition = anEdition();
   const item: OwnLibraryItem = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
-  const aMember = { id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' }, borrowed_item_id: item.id };
-  const byName = { id: 'loan-2', is_own: true, direction: 'received', name: 'Ana' };
-  const byMember = { id: 'loan-1', is_own: false, direction: 'received', user: aMember.lender };
+  const aMember = {
+    id: 'loan-1',
+    edition,
+    way: 'borrowed',
+    is_own: false,
+    other: { kind: 'user', id: 'u2', display_name: 'Marc' },
+    library_item_id: item.id,
+  };
+  const byName = { id: 'loan-2', is_own: true, way: 'borrowed', edition, other: { kind: 'name', name: 'Ana' } };
+  const byMember = aMember;
 
   const urlItemLoans = apiUrl(itemLoansUrl(item.id));
 
@@ -575,7 +582,9 @@ describe('an owned add refused because the book is borrowed', () => {
     const held = fakeLibrary();
     const edition = anEdition();
     const item: OwnLibraryItem = { ...anItem(TITLE, { ownership: 'borrowed' }), edition };
-    const theirs = [{ id: 'loan-1', edition, lender: { id: 'u2', display_name: 'Marc' }, borrowed_item_id: item.id }];
+    const theirs: Loan[] = [
+      { id: 'loan-1', edition, way: 'borrowed', is_own: false, other: { kind: 'user', id: 'u2', display_name: 'Marc' }, library_item_id: item.id },
+    ];
     lookupAnswers(found(edition));
     server.use(
       borrowedLoans(theirs),

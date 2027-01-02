@@ -9981,7 +9981,7 @@
           "loans"
         ],
         "summary": "List the Loans of an item in any Library.",
-        "description": "The open one first, then by return date, latest first. A borrowed item\nlinked to a Loan another User made to its owner shows that Loan too, as\n`received` from them.",
+        "description": "The open one first, then by return date, latest first, each seen from the\nitem: one another User made to its owner is `borrowed` from them.",
         "operationId": "list_library_item_loans",
         "parameters": [
           {
@@ -10013,7 +10013,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ItemLoan"
+                    "$ref": "#/components/schemas/Loan"
                   }
                 }
               }
@@ -11738,7 +11738,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/OwnLoan"
+                    "$ref": "#/components/schemas/Loan"
                   }
                 }
               }
@@ -11849,7 +11849,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PartyLoan"
+                  "$ref": "#/components/schemas/Loan"
                 }
               }
             }
@@ -15229,7 +15229,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/OwnLoan"
+                    "$ref": "#/components/schemas/Loan"
                   }
                 }
               }
@@ -15302,7 +15302,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/BorrowedLoan"
+                    "$ref": "#/components/schemas/Loan"
                   }
                 }
               }
@@ -15498,7 +15498,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PartyLoan"
+                  "$ref": "#/components/schemas/Loan"
                 }
               }
             }
@@ -15762,7 +15762,7 @@
           "loans"
         ],
         "summary": "Mark a Loan returned.",
-        "description": "Its lender or its borrower may; each gets their own shape back. To anyone\nelse it is a 404.",
+        "description": "Its lender or its borrower may; each gets it from their own side. To anyone\nelse it is a 404.",
         "operationId": "return_loan",
         "parameters": [
           {
@@ -15792,7 +15792,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PartyLoan"
+                  "$ref": "#/components/schemas/Loan"
                 }
               }
             }
@@ -21526,52 +21526,6 @@
           }
         }
       },
-      "BorrowedLoan": {
-        "type": "object",
-        "description": "A Loan in which a User lent you a book, whichever of you recorded it.\nNothing of their Library comes with it but the Edition.",
-        "required": [
-          "id",
-          "edition",
-          "lender"
-        ],
-        "properties": {
-          "borrowed_item_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "Your own Library Item linked to this Loan, or null."
-          },
-          "edition": {
-            "$ref": "#/components/schemas/Edition"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "lender": {
-            "$ref": "#/components/schemas/LoanUser",
-            "description": "The User who lent the book."
-          },
-          "returned_on": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "`YYYY-MM-DD`; null means the Loan is open."
-          },
-          "started_on": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "`YYYY-MM-DD`, or null when unknown."
-          }
-        }
-      },
       "BotHealth": {
         "type": "object",
         "required": [
@@ -22596,63 +22550,6 @@
           "revoked"
         ]
       },
-      "ItemLoan": {
-        "type": "object",
-        "description": "A Loan on an item of any Library, as a viewer sees it. The Edition is the\nitem's.",
-        "required": [
-          "id",
-          "is_own",
-          "direction"
-        ],
-        "properties": {
-          "direction": {
-            "$ref": "#/components/schemas/LoanDirection",
-            "description": "`lent` from the item, or `received` on it."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "is_own": {
-            "type": "boolean",
-            "description": "It is one of your own Loans, recorded on an item of yours whichever of\nyou entered it: you say who it is with, and it goes with your item."
-          },
-          "name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The name of someone outside the app, as the item's owner typed it, or\nthe last display name of a borrower who has since been removed."
-          },
-          "returned_on": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "`YYYY-MM-DD`; null means the Loan is open."
-          },
-          "started_on": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "`YYYY-MM-DD`, or null when unknown."
-          },
-          "user": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/LoanUser",
-                "description": "Who borrowed it, or lent it; null when `name` says who."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        }
-      },
       "Language": {
         "type": "string",
         "description": "French or English. Not an Edition's 3-letter code.",
@@ -23024,33 +22921,118 @@
           }
         }
       },
-      "LoanDirection": {
-        "type": "string",
-        "description": "Which way the book went: out of the owner's hands, or into them.",
-        "enum": [
-          "lent",
-          "received"
-        ]
-      },
-      "LoanUser": {
+      "Loan": {
         "type": "object",
-        "description": "The User at the other end of a Loan.",
+        "description": "A Loan, seen from one of its sides: yours on your own Loans, the item's on an\nitem's. Nothing of the other side comes with it but the Edition.",
         "required": [
-          "id"
+          "id",
+          "way",
+          "is_own",
+          "edition",
+          "other"
         ],
         "properties": {
-          "display_name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Read live; null when they have not picked one."
+          "edition": {
+            "$ref": "#/components/schemas/Edition"
           },
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_own": {
+            "type": "boolean",
+            "description": "You say who it is with and it goes with your item: you own the item it is\nrecorded on, whichever of you entered it."
+          },
+          "library_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The Library Item on this side; null for a borrower who has not added the\nbook."
+          },
+          "other": {
+            "$ref": "#/components/schemas/LoanParty"
+          },
+          "returned_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`; null means the Loan is open."
+          },
+          "started_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "`YYYY-MM-DD`, or null when unknown."
+          },
+          "way": {
+            "$ref": "#/components/schemas/LoanWay"
           }
         }
+      },
+      "LoanParty": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A User of the app.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Read live; null when they have not picked one."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "user"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Someone outside the app, as the lender typed them, or the last display\nname of a borrower who has since been removed.",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "name"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "The other end of a Loan."
+      },
+      "LoanWay": {
+        "type": "string",
+        "description": "Which way the book went: out of the hands of whoever the Loan is seen from,\nor into them.",
+        "enum": [
+          "lent",
+          "borrowed"
+        ]
       },
       "LookupRequest": {
         "type": "object",
@@ -24063,71 +24045,6 @@
           }
         }
       },
-      "OwnLoan": {
-        "type": "object",
-        "description": "A Loan on one of your own Library Items.",
-        "required": [
-          "id",
-          "library_item_id",
-          "edition",
-          "direction",
-          "created_at"
-        ],
-        "properties": {
-          "borrower": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/UserName",
-                "description": "The User borrowing, or null when `name` says who."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "direction": {
-            "$ref": "#/components/schemas/LoanDirection"
-          },
-          "edition": {
-            "$ref": "#/components/schemas/Edition"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "library_item_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The name of someone outside the app, as you typed it, or the last\ndisplay name of a borrower who has since been removed."
-          },
-          "returned_on": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "`YYYY-MM-DD`; null means the Loan is open."
-          },
-          "started_on": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date",
-            "description": "`YYYY-MM-DD`, or null when unknown."
-          }
-        }
-      },
       "OwnedEdition": {
         "type": "object",
         "description": "An Edition someone owns.",
@@ -24195,17 +24112,6 @@
           "borrowed",
           "wishlist"
         ]
-      },
-      "PartyLoan": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/OwnLoan"
-          },
-          {
-            "$ref": "#/components/schemas/BorrowedLoan"
-          }
-        ],
-        "description": "A Loan in the shape of whoever asked: its lender's or its borrower's."
       },
       "PendingInvitation": {
         "type": "object",
