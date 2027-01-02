@@ -323,7 +323,7 @@ pub(crate) async fn confirm(
     // Either side of the link is unique.
     .map_err(on_constraints(
         ["discord_links_pkey", "discord_links_discord_id_key"],
-        ApiError::DiscordAlreadyLinked,
+        ApiError::DISCORD_ALREADY_LINKED,
     ))?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

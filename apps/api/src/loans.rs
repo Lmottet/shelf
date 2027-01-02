@@ -419,10 +419,12 @@ async fn why_unlink(
     .fetch_optional(&mut *db)
     .await?;
     if ownership != Some(Ownership::Borrowed) {
-        return Ok(Some(ApiError::LoanNeedsOwnership));
+        return Ok(Some(ApiError::LOAN_NEEDS_OWNERSHIP));
     }
     // A statement of its own, after the lock.
-    Ok(open::on_item(db, item).await?.then_some(ApiError::LoanOpen))
+    Ok(open::on_item(db, item)
+        .await?
+        .then_some(ApiError::LOAN_OPEN))
 }
 
 /// Lock an item that may have been removed meanwhile: what it is, if it is
@@ -495,7 +497,7 @@ fn check_start(started: Option<Day>, today: Day) -> Result<(), ApiError> {
 
 /// The refusal when a second Loan would be open on an item.
 fn one_open(e: sqlx::Error) -> ApiError {
-    on_constraint("loans_one_open", ApiError::LoanOpen)(e)
+    on_constraint("loans_one_open", ApiError::LOAN_OPEN)(e)
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -576,10 +578,10 @@ async fn start_own(
     }
     // Locked, so the ownership cannot change under the new Loan.
     let ownership = lock_own_item(&mut tx, user, item).await?;
-    let direction = LoanDirection::of(ownership).ok_or(ApiError::LoanNeedsOwnership)?;
+    let direction = LoanDirection::of(ownership).ok_or(ApiError::LOAN_NEEDS_OWNERSHIP)?;
     check_direction(direction, borrower.is_some())?;
     if open::on_item(&mut tx, item).await? {
-        return Err(ApiError::LoanOpen);
+        return Err(ApiError::LOAN_OPEN);
     }
     sqlx::query!(
         "INSERT INTO loans
@@ -641,7 +643,7 @@ async fn start_received(
     let (mine, lenders) = lock_items(&mut tx, (user, item), other).await?;
     match mine {
         Ownership::Borrowed => {}
-        Ownership::Wishlist => return Err(ApiError::LoanNeedsOwnership),
+        Ownership::Wishlist => return Err(ApiError::LOAN_NEEDS_OWNERSHIP),
         Ownership::Owned => {
             return Err(ApiError::Validation(
                 "lender_id is only for a borrowed item".into(),
@@ -650,9 +652,9 @@ async fn start_received(
     }
     let lent = lent
         .filter(|_| lenders == Some(Ownership::Owned))
-        .ok_or(ApiError::LenderNotOwner)?;
+        .ok_or(ApiError::LENDER_NOT_OWNER)?;
     if open::on_item(&mut tx, item).await? || open::on_item(&mut tx, lent).await? {
-        return Err(ApiError::LoanOpen);
+        return Err(ApiError::LOAN_OPEN);
     }
     sqlx::query!(
         "INSERT INTO loans
@@ -925,11 +927,11 @@ pub(crate) async fn update_loan(
     let (started, returned) = changed_dates(input.started_on, input.returned_on, &current, today)?;
     let reopens = current.returned_on.is_some() && returned.is_none();
     if reopens && LoanDirection::of(ownership) != Some(current.direction) {
-        return Err(ApiError::LoanNeedsOwnership);
+        return Err(ApiError::LOAN_NEEDS_OWNERSHIP);
     }
     // The Loan being reopened is still returned, so any open one is another.
     if reopens && open::on_item(&mut tx, item).await? {
-        return Err(ApiError::LoanOpen);
+        return Err(ApiError::LOAN_OPEN);
     }
     let mut next = current;
     if let Some(with) = with {
@@ -1015,7 +1017,7 @@ pub(crate) async fn return_loan(
     .await?
     .ok_or(ApiError::NotFound)?;
     if current.returned_on.is_some() {
-        return Err(ApiError::LoanReturned);
+        return Err(ApiError::LOAN_RETURNED);
     }
     check_return(current.started_on, returned, today)?;
     sqlx::query!(
@@ -1125,7 +1127,7 @@ pub(crate) async fn add_borrowed_item(
     }
     // A returned Loan is history: it links whatever the item is in now.
     if current.open && open::on_item(&mut tx, item).await? {
-        return Err(ApiError::LoanOpen);
+        return Err(ApiError::LOAN_OPEN);
     }
     sqlx::query!(
         "UPDATE loans SET borrower_item_id = $2, updated_at = $3

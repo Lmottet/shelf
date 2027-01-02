@@ -260,7 +260,7 @@ async fn insert(
     .await
     .map_err(on_constraint(
         "sittings_running_key",
-        ApiError::SittingRunning,
+        ApiError::SITTING_RUNNING,
     ))?;
     Ok(written(conn, id).await?)
 }
@@ -456,7 +456,7 @@ pub(crate) async fn start(
         .await?
         .ended
     {
-        return Err(ApiError::ReadingClosed);
+        return Err(ApiError::READING_CLOSED);
     }
     let is_running = sqlx::query_scalar!(
         r#"SELECT EXISTS (
@@ -467,7 +467,7 @@ pub(crate) async fn start(
     .fetch_one(&mut *tx)
     .await?;
     if is_running {
-        return Err(ApiError::SittingRunning);
+        return Err(ApiError::SITTING_RUNNING);
     }
     let now = state.clock.now();
     let sitting = insert(&mut tx, user.id, reading, now, None, now).await?;
@@ -572,7 +572,7 @@ pub(crate) async fn stop(
         .ended;
     let held = own_sitting(&mut tx, user.id, reading, sitting).await?;
     if held.ended_at.is_some() {
-        return Err(ApiError::SittingStopped);
+        return Err(ApiError::SITTING_STOPPED);
     }
     let now = state.clock.now();
     let from = input.started_at.unwrap_or(held.started_at);
@@ -703,7 +703,7 @@ pub(crate) async fn resume(
 /// A Sitting that can still be paused or resumed at `now`.
 fn unfinished_in_time(held: &Sitting, now: OffsetDateTime) -> Result<(), ApiError> {
     if held.ended_at.is_some() {
-        return Err(ApiError::SittingStopped);
+        return Err(ApiError::SITTING_STOPPED);
     }
     if now - held.started_at > LONGEST {
         return Err(refused(

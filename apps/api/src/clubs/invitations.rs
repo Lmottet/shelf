@@ -116,7 +116,7 @@ pub(crate) async fn create(
         .await?
         .joined
     {
-        return Err(ApiError::AlreadyInClub);
+        return Err(ApiError::ALREADY_IN_CLUB);
     }
     sqlx::query!(
         "INSERT INTO book_club_invitations (club_id, user_id, invited_by, invited_at)

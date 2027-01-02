@@ -250,7 +250,7 @@ impl OwnReading {
     /// `position` as an open Reading takes it, with its unit.
     fn open_at(&self, position: i64) -> Result<(ProgressUnit, i32), ApiError> {
         if self.ended {
-            return Err(ApiError::ReadingClosed);
+            return Err(ApiError::READING_CLOSED);
         }
         let unit = ProgressUnit::of(self.format);
         Ok((unit, self.position(unit, position)?))

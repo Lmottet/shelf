@@ -429,7 +429,7 @@ pub(crate) async fn remove(
         .await
         .map_err(error::on_constraint(
             "blog_posts_author_id_fkey",
-            ApiError::UserHasBlogPosts,
+            ApiError::USER_HAS_BLOG_POSTS,
         ))?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
