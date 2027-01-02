@@ -29,6 +29,8 @@ const listInvitableUsersAt = apiUrl(getListInvitableUsersUrl('c1'));
 const inviteToBookClubAt = apiUrl(getInviteToBookClubUrl('c1'));
 const listBookClubsAt = apiUrl(getListBookClubsUrl());
 
+const NOTHING = { remove: false, appoint: false, demote: false };
+
 const aClub = (overrides: Partial<BookClub> = {}): BookClub => ({
   id: 'c1',
   name: 'Les mardis',
@@ -36,8 +38,8 @@ const aClub = (overrides: Partial<BookClub> = {}): BookClub => ({
   organiser: false,
   can_manage: false,
   people: [
-    { user: { id: me.id, display_name: 'Ada' }, organiser: false, allowed_to_organise: false },
-    { user: { id: 'grace', display_name: 'Grace' }, organiser: true, allowed_to_organise: true },
+    { user: { id: me.id, display_name: 'Ada' }, organiser: false, allowed_to_organise: false, last_organiser: false, you_may: NOTHING },
+    { user: { id: 'grace', display_name: 'Grace' }, organiser: true, allowed_to_organise: true, last_organiser: true, you_may: NOTHING },
   ],
   invitations: [],
   ...overrides,
@@ -89,6 +91,31 @@ describe('the page of a Book club', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByLabelText('Invite someone')).not.toBeInTheDocument();
+  });
+
+  it('tells its last Organiser why they can neither leave nor stop', async () => {
+    servesClub(
+      aClub({
+        organiser: true,
+        can_manage: true,
+        people: [
+          {
+            user: { id: me.id, display_name: 'Ada' },
+            organiser: true,
+            allowed_to_organise: true,
+            last_organiser: true,
+            you_may: { ...NOTHING, demote: true },
+          },
+        ],
+      }),
+    );
+    server.use(http.get(listInvitableUsersAt, () => HttpResponse.json([])));
+    renderApp('/clubs/c1', en);
+
+    expect(await screen.findByText(/You’re its only organiser/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Leave the club' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Ada as organiser' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete the club' })).toBeVisible();
   });
 
   it('lets an Organiser invite someone', async () => {

@@ -56,6 +56,7 @@
     "rename": "Renommer",
     "delete": "Supprimer le club",
     "deleteTitle": "Supprimer {{club}} ?",
-    "deleteWarning": "Il disparaît pour de bon, avec ses rencontres et les réponses."
+    "deleteWarning": "Il disparaît pour de bon, avec ses rencontres et les réponses.",
+    "lastOrganiser": "Tu es la seule personne à organiser ce club. Avant de le quitter ou de ne plus l’organiser, fais organiser quelqu’un d’autre."
   }
 }
