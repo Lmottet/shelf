@@ -14,7 +14,7 @@ import {
   getStartLoanUrl,
   getUpdateLibraryItemUrl,
 } from '@shelf/contract';
-import type { BorrowedLoan, Edition, LookupResult, Ownership, OwnLibraryItem } from '@shelf/contract/model';
+import type { Edition, Loan, LookupResult, Ownership, OwnLibraryItem } from '@shelf/contract/model';
 
 import { aMe, apiUrl, aProblem, meHandler, problemResponse } from '@/test/api';
 import { fakeBarcodeReader } from '@/test/barcode-reader';
@@ -76,10 +76,12 @@ const anItemOf = (isbn: string, ownership: Ownership): OwnLibraryItem => ({
 });
 
 /** A Loan a member recorded to you, not in your Library yet. */
-const aLoanOf = (isbn: string, name: string | null): BorrowedLoan => ({
+const aLoanOf = (isbn: string, name: string | null): Loan => ({
   id: `loan-${isbn}`,
   edition: anEdition(isbn),
-  lender: { id: 'u2', display_name: name },
+  way: 'borrowed',
+  is_own: false,
+  other: { kind: 'user', id: 'u2', display_name: name },
 });
 
 const urlStartLoan = apiUrl(getStartLoanUrl(':id'));
@@ -88,7 +90,7 @@ const urlStartLoan = apiUrl(getStartLoanUrl(':id'));
 function writes(
   held: { items: OwnLibraryItem[] },
   refused: (edition: string) => ReturnType<typeof aProblem> | undefined = () => undefined,
-  loans: BorrowedLoan[] = [],
+  loans: Loan[] = [],
 ) {
   const sent: string[] = [];
   server.use(
@@ -106,7 +108,7 @@ function writes(
       const before = held.items.find((other) => other.edition.id === loan.edition.id);
       const item: OwnLibraryItem = { ...(before ?? anItemOf(isbn, 'borrowed')), ownership: 'borrowed' };
       held.items = [...held.items.filter((other) => other.id !== item.id), item];
-      loan.borrowed_item_id = item.id;
+      loan.library_item_id = item.id;
       return HttpResponse.json(item, { status: 201 });
     }),
     http.post(urlAddLibraryItem, async ({ request }) => {

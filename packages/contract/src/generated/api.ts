@@ -23,7 +23,6 @@ import type {
   BookClub,
   BookClubName,
   BookClubSummary,
-  BorrowedLoan,
   BotHealth,
   ClubInvitation,
   CommandReply,
@@ -46,7 +45,6 @@ import type {
   GuildChannel,
   Health,
   Invitation,
-  ItemLoan,
   LengthChange,
   Library,
   LibraryBadges,
@@ -58,6 +56,7 @@ import type {
   ListLibraryFinishedReadingsParams,
   ListOwnFinishedReadingsParams,
   ListedTag,
+  Loan,
   LookupRequest,
   LookupResult,
   Me,
@@ -82,9 +81,7 @@ import type {
   NewSuggestion,
   NewTag,
   OwnLibraryItem,
-  OwnLoan,
   OwnedEditions,
-  PartyLoan,
   PersonReading,
   Problem,
   ProgressEntry,
@@ -6832,7 +6829,7 @@ export const listLibraryFinishedReadings = async (id: string,
 
 
 export type listLibraryItemLoansResponse200 = {
-  data: ItemLoan[]
+  data: Loan[]
   status: 200
 }
 
@@ -6885,9 +6882,8 @@ export const getListLibraryItemLoansUrl = (id: string,
 }
 
 /**
- * The open one first, then by return date, latest first. A borrowed item
- * linked to a Loan another User made to its owner shows that Loan too, as
- * `received` from them.
+ * The open one first, then by return date, latest first, each seen from the
+ * item: one another User made to its owner is `borrowed` from them.
  * @summary List the Loans of an item in any Library.
  */
 export const listLibraryItemLoans = async (id: string,
@@ -8075,7 +8071,7 @@ export const updateLibraryItem = async (id: string,
 
 
 export type listItemLoansResponse200 = {
-  data: OwnLoan[]
+  data: Loan[]
   status: 200
 }
 
@@ -8145,7 +8141,7 @@ export const listItemLoans = async (id: string, options?: Parameters<typeof kyFe
 
 
 export type startLoanResponse201 = {
-  data: PartyLoan
+  data: Loan
   status: 201
 }
 
@@ -10226,7 +10222,7 @@ export const getOwnLibraryStats = async (params?: GetOwnLibraryStatsParams, opti
 
 
 export type listOwnLoansResponse200 = {
-  data: OwnLoan[]
+  data: Loan[]
   status: 200
 }
 
@@ -10285,7 +10281,7 @@ export const listOwnLoans = async ( options?: Parameters<typeof kyFetch>[1]): Pr
 
 
 export type listBorrowedLoansResponse200 = {
-  data: BorrowedLoan[]
+  data: Loan[]
   status: 200
 }
 
@@ -10419,7 +10415,7 @@ export const deleteLoan = async (id: string, options?: Parameters<typeof kyFetch
 
 
 export type updateLoanResponse200 = {
-  data: PartyLoan
+  data: Loan
   status: 200
 }
 
@@ -10604,7 +10600,7 @@ export const addBorrowedItem = async (id: string, options?: Parameters<typeof ky
 
 
 export type returnLoanResponse200 = {
-  data: PartyLoan
+  data: Loan
   status: 200
 }
 
@@ -10681,7 +10677,7 @@ export const getReturnLoanUrl = (id: string,) => {
 }
 
 /**
- * Its lender or its borrower may; each gets their own shape back. To anyone
+ * Its lender or its borrower may; each gets it from their own side. To anyone
  * else it is a 404.
  * @summary Mark a Loan returned.
  */

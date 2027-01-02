@@ -1,0 +1,153 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.library_item_id, l.borrower_item_id, i.edition_id,\n                  l.user_id AS lender_id, lu.display_name::text AS lender_name,\n                  l.borrower_id, bu.display_name::text AS \"borrower_name?\",\n                  l.direction AS \"direction: LoanDirection\", l.counterparty_name,\n                  l.started_on AS \"started_on: Day\", l.returned_on AS \"returned_on: Day\"\n           FROM loans l\n           JOIN library_items i ON i.id = l.library_item_id\n           JOIN users lu ON lu.id = l.user_id\n           LEFT JOIN users bu ON bu.id = l.borrower_id\n           WHERE l.id = ANY(ARRAY(\n                     SELECT id FROM loans WHERE user_id = $1\n                     UNION ALL SELECT id FROM loans WHERE borrower_id = $2\n                     UNION ALL SELECT id FROM loans\n                               WHERE library_item_id = $3 OR borrower_item_id = $3))\n             AND ($4::uuid IS NULL OR l.id = $4)\n           ORDER BY l.returned_on DESC NULLS FIRST, l.created_at DESC, l.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "library_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "library_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "borrower_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "borrower_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "edition_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "library_items",
+            "name": "edition_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "lender_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "lender_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "borrower_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "borrower_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "borrower_name?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "direction: LoanDirection",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "direction"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "counterparty_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "counterparty_name"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "started_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "started_on"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "returned_on: Day",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loans",
+            "name": "returned_on"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      true,
+      null,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b145b7896516c3f1261ef09aeae05b4119d9c119398dd1e260bf11121b50a8bf"
+}

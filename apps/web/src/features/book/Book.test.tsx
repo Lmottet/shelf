@@ -30,7 +30,7 @@ import {
   getUpdateReadingUrl,
   getViewLibraryUrl,
   type EditionHolders,
-  type ItemLoan,
+  type Loan,
   type NewQuote,
   type NewReading,
   type OwnLibraryItem,
@@ -65,9 +65,19 @@ function reads(item: OwnLibraryItem, { quotes = [], holders = nobody }: { quotes
 }
 
 /** A Loan a member recorded having lent you, as the read of your item shows it. */
-const fromMember = (item: OwnLibraryItem, changes: Partial<ItemLoan> = {}) =>
+const fromMember = (item: OwnLibraryItem, changes: Partial<Loan> = {}) =>
   get(itemLoansUrl(item.id), () =>
-    HttpResponse.json([{ id: 'loan-1', is_own: false, direction: 'received', user: { id: 'u2', display_name: 'Lou' }, ...changes }]),
+    HttpResponse.json([
+      {
+        id: 'loan-1',
+        way: 'borrowed',
+        is_own: false,
+        other: { kind: 'user', id: 'u2', display_name: 'Lou' },
+        edition: item.edition,
+        library_item_id: item.id,
+        ...changes,
+      },
+    ]),
   );
 
 const open = (item: OwnLibraryItem, search = '') => renderApp(`/books/${item.edition.id}${search}`, en);
@@ -143,7 +153,7 @@ describe('A book', () => {
     const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
     const library = fakeLibrary();
     reads(item);
-    const loan = { id: 'loan-1', edition: item.edition, lender: { id: 'u2', display_name: null } };
+    const loan = { id: 'loan-1', edition: item.edition, way: 'borrowed', is_own: false, other: { kind: 'user', id: 'u2', display_name: null } };
     server.use(
       get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])),
       post(getAddBorrowedItemUrl(loan.id), () => {
@@ -279,7 +289,14 @@ describe('A book', () => {
     const item = { ...anItem('Kindred'), ownership: 'borrowed' as const };
     fakeLibrary(item);
     reads(item);
-    const loan = { id: 'loan-1', edition: item.edition, lender: { id: 'u2', display_name: 'Lou' }, borrowed_item_id: item.id };
+    const loan = {
+      id: 'loan-1',
+      edition: item.edition,
+      way: 'borrowed',
+      is_own: false,
+      other: { kind: 'user', id: 'u2', display_name: 'Lou' },
+      library_item_id: item.id,
+    };
     server.use(
       get(getListBorrowedLoansUrl(), () => HttpResponse.json([loan])),
       fromMember(item),
@@ -437,8 +454,10 @@ describe('A book', () => {
     const loan = {
       id: 'loan-1',
       edition: item.edition,
-      lender: { id: 'u2', display_name: 'Lou' },
-      borrowed_item_id: item.id,
+      way: 'borrowed',
+      is_own: false,
+      other: { kind: 'user', id: 'u2', display_name: 'Lou' },
+      library_item_id: item.id,
       returned_on: '2026-01-20',
     };
     server.use(
@@ -709,7 +728,7 @@ describe('What a book page does with what was typed', () => {
 
   it('keeps a typed name as typed, even when a member has the same one', async () => {
     const item = anItem('Kindred');
-    const loan: ItemLoan = { id: 'loan-1', is_own: true, direction: 'lent', name: 'Grace' };
+    const loan: Loan = { id: 'loan-1', is_own: true, way: 'lent', edition: item.edition, other: { kind: 'name', name: 'Grace' } };
     fakeLibrary(item);
     reads(item);
     server.use(
@@ -727,7 +746,7 @@ describe('What a book page does with what was typed', () => {
 
   it('refuses a return after today', async () => {
     const item = anItem('Kindred');
-    const loan: ItemLoan = { id: 'loan-1', is_own: true, direction: 'lent', name: 'Lou' };
+    const loan: Loan = { id: 'loan-1', is_own: true, way: 'lent', edition: item.edition, other: { kind: 'name', name: 'Lou' } };
     fakeLibrary(item);
     reads(item);
     server.use(

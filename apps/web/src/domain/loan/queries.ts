@@ -10,20 +10,21 @@ import {
   startLoan,
   updateLoan,
 } from '@shelf/contract';
-import type { BorrowedLoan, NewLoan, OwnLoan, UpdateLoan } from '@shelf/contract/model';
+import type { Loan, NewLoan, UpdateLoan } from '@shelf/contract/model';
 import { libraryKeys, loanKeys } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 import { editionSubjects, type MutationDeclaration } from '@/libs/invalidation';
 
 import { librariesQuery } from '../library-item/member';
+import { partyName } from './party';
 
 /** What a Loan of either side shows. */
 const loanSubjects = ['loan', 'user', ...editionSubjects] as const;
 
 /** The Loans naming you as borrower, open ones first. */
 export const borrowedQuery = {
-  meta: { shows: loanSubjects, editions: (loans: BorrowedLoan[]) => loans.map((loan) => loan.edition) },
+  meta: { shows: loanSubjects, editions: (loans: Loan[]) => loans.map((loan) => loan.edition) },
   queryKey: loanKeys.borrowed(),
   queryFn: ({ signal }: { signal: AbortSignal }) => unwrap(listBorrowedLoans({ signal })),
 };
@@ -31,7 +32,7 @@ export const borrowedQuery = {
 /** Every Loan on your books, past and current. */
 export function useOwnLoans() {
   return useQuery({
-    meta: { shows: loanSubjects, editions: (loans: OwnLoan[]) => loans.map((loan) => loan.edition) },
+    meta: { shows: loanSubjects, editions: (loans: Loan[]) => loans.map((loan) => loan.edition) },
     queryKey: loanKeys.own(),
     queryFn: ({ signal }) => unwrap(listOwnLoans({ signal })),
   });
@@ -92,8 +93,8 @@ export function useReadOpenLoan() {
   const queryClient = useQueryClient();
   return async (itemId: string): Promise<{ lenderName: string | null } | undefined> => {
     const loans = await queryClient.query({ ...itemLoansQuery(itemId), staleTime: 0 });
-    const open = loans.find((loan) => loan.direction === 'received' && !loan.returned_on);
-    return open && { lenderName: open.user?.display_name ?? open.name ?? null };
+    const open = loans.find((loan) => loan.way === 'borrowed' && !loan.returned_on);
+    return open && { lenderName: partyName(open.other) || null };
   };
 }
 

@@ -6,10 +6,9 @@ import {
   getListBorrowedLoansUrl,
   getListOwnLoansUrl,
   getListOwnQuotesUrl,
-  type BorrowedLoan,
   type Edition,
+  type Loan,
   type OwnLibraryItem,
-  type OwnLoan,
   type QuoteWithEdition,
 } from '@shelf/contract';
 
@@ -17,23 +16,30 @@ import { apiUrl } from './api';
 import { anItem } from './library';
 
 /** A Loan of one of your books, lent to Marc unless said otherwise. */
-export function aLoan(title: string, changes: Partial<OwnLoan> = {}): OwnLoan {
+export function aLoan(title: string, changes: Partial<Loan> = {}): Loan {
   const item = anItem(title);
   return {
     id: `loan-${item.id}`,
+    way: 'lent',
+    is_own: true,
     library_item_id: item.id,
     edition: item.edition,
-    direction: 'lent',
-    name: 'Marc',
-    created_at: item.created_at,
+    other: { kind: 'name', name: 'Marc' },
     ...changes,
   };
 }
 
 /** A Loan in which a member, Lou unless said otherwise, lent you a book. */
-export function aBorrowedLoan(title: string, changes: Partial<BorrowedLoan> = {}): BorrowedLoan {
+export function aBorrowedLoan(title: string, changes: Partial<Loan> = {}): Loan {
   const item = anItem(title);
-  return { id: `loan-${item.id}`, edition: item.edition, lender: { id: 'lou', display_name: 'Lou' }, ...changes };
+  return {
+    id: `loan-${item.id}`,
+    way: 'borrowed',
+    is_own: false,
+    edition: item.edition,
+    other: { kind: 'user', id: 'lou', display_name: 'Lou' },
+    ...changes,
+  };
 }
 
 /** A Quote of yours, from `item`'s book. */
@@ -50,7 +56,7 @@ export function aQuoteOf(item: OwnLibraryItem, changes: Partial<QuoteWithEdition
 }
 
 /** `GET /me/loans` and `GET /me/loans/borrowed` answer with what `held` holds when asked. */
-export function loansHandlers(held: { own: OwnLoan[]; borrowed: BorrowedLoan[] }) {
+export function loansHandlers(held: { own: Loan[]; borrowed: Loan[] }) {
   return [
     http.get(apiUrl(getListOwnLoansUrl()), () => HttpResponse.json(held.own)),
     http.get(apiUrl(getListBorrowedLoansUrl()), () => HttpResponse.json(held.borrowed)),

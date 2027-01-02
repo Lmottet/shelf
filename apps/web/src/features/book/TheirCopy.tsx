@@ -9,6 +9,7 @@ import { LoadFailure } from '@/components/feedback/LoadFailure';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useMemberLoans, useMemberQuotes } from '@/domain/library-item/member';
+import { partyName } from '@/domain/loan/party';
 import { Rating } from '@/features/library-item/Rating';
 
 import { Section } from './Parts';
@@ -80,7 +81,7 @@ function TheirRecords(whose: Readonly<Whose>) {
           <ul className='flex flex-col divide-y'>
             {loans.data.map((loan) => (
               <li key={loan.id} className='py-2 text-sm wrap-anywhere'>
-                {t(loan.direction === 'lent' ? 'lentTo' : 'borrowedFrom', { name: loan.user?.display_name ?? loan.name ?? t('aMember') })}
+                {t(loan.way === 'lent' ? 'lentTo' : 'borrowedFrom', { name: partyName(loan.other) || t('aMember') })}
                 <span className='tabular block text-muted-foreground'>{span(loan.started_on, loan.returned_on, !loan.returned_on)}</span>
               </li>
             ))}

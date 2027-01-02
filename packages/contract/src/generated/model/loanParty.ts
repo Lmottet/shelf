@@ -6,13 +6,17 @@
  */
 
 /**
- * The User at the other end of a Loan.
+ * The other end of a Loan.
  */
-export interface LoanUser {
+export type LoanParty = {
   /**
      * Read live; null when they have not picked one.
      * @nullable
      */
   display_name?: string | null;
   id: string;
-}
+  kind: 'user';
+} | {
+  kind: 'name';
+  name: string;
+};

@@ -8,9 +8,8 @@ import {
   getListUserNamesUrl,
   getReturnLoanUrl,
   getStartLoanUrl,
-  type BorrowedLoan,
+  type Loan,
   type OwnLibraryItem,
-  type OwnLoan,
 } from '@shelf/contract';
 
 import { apiUrl, aProblem, problemResponse } from '@/test/api';
@@ -21,7 +20,7 @@ import { server } from '@/test/server';
 
 const en = { languages: ['en'] };
 
-function fakeLoans({ own = [], borrowed = [], items = [] }: { own?: OwnLoan[]; borrowed?: BorrowedLoan[]; items?: OwnLibraryItem[] }) {
+function fakeLoans({ own = [], borrowed = [], items = [] }: { own?: Loan[]; borrowed?: Loan[]; items?: OwnLibraryItem[] }) {
   const held = { own, borrowed };
   fakeLibrary(...items);
   server.use(...loansHandlers(held));
@@ -42,7 +41,7 @@ describe('Loans', () => {
         aLoan('Recent', { started_on: '2026-03-01' }),
         aLoan('Old', { started_on: '2025-01-01' }),
         aLoan('Back first', { returned_on: '2026-01-02' }),
-        aLoan('From Zoe', { direction: 'received', name: 'Zoe', started_on: '2026-02-01' }),
+        aLoan('From Zoe', { way: 'borrowed', other: { kind: 'name', name: 'Zoe' }, started_on: '2026-02-01' }),
       ],
       borrowed: [aBorrowedLoan('From Lou', { started_on: '2025-12-01' }), aBorrowedLoan('Back last', { returned_on: '2026-02-02' })],
     });
@@ -150,7 +149,7 @@ describe('Loans', () => {
   });
 
   it('searches titles and people, keeps it in the address, and offers to clear', async () => {
-    fakeLoans({ own: [aLoan('Kindred'), aLoan('Piranesi', { name: 'Zoé' })] });
+    fakeLoans({ own: [aLoan('Kindred'), aLoan('Piranesi', { other: { kind: 'name', name: 'Zoé' } })] });
     const { user, router } = renderApp('/library/loans', en);
 
     await user.type(await screen.findByRole('searchbox'), 'zoe');

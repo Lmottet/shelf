@@ -1,5 +1,6 @@
-import type { BorrowedLoan, Edition, OwnLibraryItem, OwnLoan } from '@shelf/contract/model';
+import type { Edition, Loan, OwnLibraryItem } from '@shelf/contract/model';
 
+import { partyName } from '@/domain/loan/party';
 import { hasWords } from '@/utils/match-words';
 
 /** A Loan as this page lists it, whoever recorded it. */
@@ -15,24 +16,14 @@ export interface LoanRow {
   isFromMember: boolean;
 }
 
-const ownRow = (loan: OwnLoan): LoanRow => ({
+const toRow = (loan: Loan): LoanRow => ({
   id: loan.id,
-  way: loan.direction === 'lent' ? 'lent' : 'borrowed',
+  way: loan.way,
   edition: loan.edition,
-  person: loan.borrower?.display_name ?? loan.name ?? '',
+  person: partyName(loan.other),
   started_on: loan.started_on ?? null,
   returned_on: loan.returned_on ?? null,
-  isFromMember: false,
-});
-
-const theirRow = (loan: BorrowedLoan): LoanRow => ({
-  id: loan.id,
-  way: 'borrowed',
-  edition: loan.edition,
-  person: loan.lender.display_name ?? '',
-  started_on: loan.started_on ?? null,
-  returned_on: loan.returned_on ?? null,
-  isFromMember: true,
+  isFromMember: !loan.is_own,
 });
 
 export interface LoanGroups {
@@ -46,8 +37,8 @@ const byStart = (a: LoanRow, b: LoanRow) =>
   Number(a.started_on === null) - Number(b.started_on === null) || (a.started_on ?? '').localeCompare(b.started_on ?? '');
 
 /** `kept` are Loans returned from here: they stay in their group instead of moving to the history. */
-export function groupLoans(own: readonly OwnLoan[], borrowed: readonly BorrowedLoan[], kept: ReadonlySet<string>): LoanGroups {
-  const rows = [...own.map((loan) => ownRow(loan)), ...borrowed.map((loan) => theirRow(loan))];
+export function groupLoans(own: readonly Loan[], borrowed: readonly Loan[], kept: ReadonlySet<string>): LoanGroups {
+  const rows = [...own, ...borrowed].map((loan) => toRow(loan));
   const isOut = (row: LoanRow) => row.returned_on === null || kept.has(row.id);
   const out = rows.filter((row) => isOut(row)).toSorted(byStart);
   return {

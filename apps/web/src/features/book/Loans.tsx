@@ -2,7 +2,7 @@ import { BookCheck, Handshake, Undo2, type LucideIcon } from 'lucide-react';
 import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import type { ItemLoan, OwnLibraryItem, UpdateLoan } from '@shelf/contract/model';
+import type { Loan, OwnLibraryItem, UpdateLoan } from '@shelf/contract/model';
 import { LIMITS } from '@shelf/shared';
 
 import { useDirty } from '@/capabilities/unsaved-changes/Dirty';
@@ -20,6 +20,7 @@ import { useOwnAsOwned } from '@/domain/library-item/queries';
 import { useSetOwnership } from '@/domain/library-item/record';
 import { isAtHome, isLendable } from '@/domain/library-item/rules';
 import { isLenderUnknown, useBorrowPress } from '@/domain/library-item/take';
+import { partyName } from '@/domain/loan/party';
 import { useChangeLoan, useDeleteLoan, useItemLoans, useReturnLoan } from '@/domain/loan/queries';
 import { useOtherMembers } from '@/domain/member/queries';
 import { useAskLender } from '@/features/library-item/LenderAsk';
@@ -43,18 +44,18 @@ export interface LoanLine {
   isShared: boolean;
 }
 
-const line = (loan: ItemLoan): LoanLine => {
-  const way = loan.direction === 'lent' ? 'lent' : 'borrowed';
-  const editable = way === 'lent' ? 'member-or-name' : 'name';
+const line = (loan: Loan): LoanLine => {
+  const editable = loan.way === 'lent' ? 'member-or-name' : 'name';
+  const member = loan.other.kind === 'user' ? loan.other.id : null;
   return {
     id: loan.id,
-    way,
-    who: loan.user?.display_name ?? loan.name ?? '',
-    borrowerId: loan.is_own ? (loan.user?.id ?? null) : null,
+    way: loan.way,
+    who: partyName(loan.other),
+    borrowerId: loan.is_own ? member : null,
     started_on: loan.started_on,
     returned_on: loan.returned_on,
     whoCanChange: loan.is_own ? editable : null,
-    isShared: Boolean(loan.user),
+    isShared: member !== null,
   };
 };
 
