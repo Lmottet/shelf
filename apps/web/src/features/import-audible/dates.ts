@@ -1,12 +1,7 @@
 // When each book was listened to, from the stretches of the listening history.
 
+import type { Pass } from '@/domain/library-item/import-plan';
 import { groupBy } from '@/utils/group';
-
-export interface Pass {
-  /** `YYYY-MM-DD`; none when unknown. */
-  started_on?: string;
-  finished_on?: string;
-}
 
 interface Stretch {
   /** The days it began and ended on: one listened past midnight has two. */

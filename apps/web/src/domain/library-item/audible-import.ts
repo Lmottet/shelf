@@ -16,12 +16,14 @@ import {
   searchEditions,
   updateLibraryItem,
 } from '@shelf/contract';
-import type { Edition, OwnLibraryItem } from '@shelf/contract/model';
+import type { Edition, OwnLibraryItem, Reading } from '@shelf/contract/model';
 import { ApiError } from '@shelf/shared';
 
 import { unwrap } from '@/libs/api';
 import { editionSubjects } from '@/libs/invalidation';
 import { fold } from '@/utils/fold';
+
+import { planFor, requiresRecorded, type Pass } from './import-plan';
 
 /** A book of the export, as read from it. */
 export interface AudibleBook {
@@ -32,8 +34,8 @@ export interface AudibleBook {
   duration_minutes?: number;
   series: { name: string; position: string }[];
   isBought: boolean;
-  /** One for each time it was listened through; a date missing is unknown. */
-  passes: { started_on?: string; finished_on?: string }[];
+  /** One for each time it was listened through. */
+  passes: Pass[];
 }
 
 /** What Hexbound has of a book of the export. */
@@ -43,8 +45,8 @@ export interface KnownBook {
   /** An audio Edition that looks like it, for one with none of its ASIN. */
   suggestion?: Edition;
   item?: OwnLibraryItem;
-  /** The listens that bringing it in would add as Readings. */
-  toRead: AudibleBook['passes'];
+  /** The item's Readings, where the plan needs them. */
+  recorded?: Reading[];
 }
 
 /** Requests are this far apart, under the API's limit of 10 a second. */
@@ -146,8 +148,7 @@ export function useCheckBooks(onChecked: (known: KnownBook) => void) {
         const suggestion = edition ? undefined : await suggestionFor(paced, book);
         const id = (edition ?? suggestion)?.id;
         const item = items.find((held) => held.edition.id === id);
-        const toRead = item ? await readingsToAdd(paced, item, book.passes) : book.passes;
-        onChecked({ edition, suggestion, item, toRead });
+        onChecked({ edition, suggestion, item, recorded: await recordedFor(paced, book, item) });
       }
     },
   });
@@ -170,17 +171,9 @@ export interface ImportOutcome {
   failed: { asin: string; title: string; error: unknown }[];
 }
 
-const datesKey = (reading: { started_on?: string | null; finished_on?: string | null }) => `${reading.started_on ?? ''}|${reading.finished_on ?? ''}`;
-
-async function readingsToAdd(paced: Paced, item: OwnLibraryItem, passes: AudibleBook['passes']) {
-  if (item.reading_status === 'not_started') return passes;
-  // A run that stopped between two listens left some: only then is the rest added.
-  if (passes.length < 2) return [];
-  const there = await paced(() => unwrap(listReadings(item.id)));
-  const known = new Set(passes.map((pass) => datesKey(pass)));
-  if (there.some((reading) => !known.has(datesKey(reading)))) return [];
-  const held = new Set(there.map((reading) => datesKey(reading)));
-  return passes.filter((pass) => !held.has(datesKey(pass)));
+/** The Readings the plan of this book needs to be told of. */
+async function recordedFor(paced: Paced, { passes }: AudibleBook, item: OwnLibraryItem | undefined) {
+  return requiresRecorded(passes, item) ? paced(() => unwrap(listReadings(item.id))) : undefined;
 }
 
 /** Brings one book in. Safe to do again. */
@@ -199,13 +192,12 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
   );
   if (!edition.cover_url) outcome.coverless.push(edition.id);
   let item = items.find((held) => held.edition.id === edition.id);
-  // Counted as added, not also as read.
-  const isNew = item?.ownership !== 'owned';
+  const { ownership } = planFor(book.passes, item);
   if (!item) {
     item = await paced(() => unwrap(addLibraryItem({ edition_id: edition.id, ownership: 'owned' })));
     items.push(item);
     outcome.added += 1;
-  } else if (item.ownership !== 'owned') {
+  } else if (ownership === 'own') {
     const id = item.id;
     try {
       await paced(() => unwrap(updateLibraryItem(id, { ownership: 'owned' })));
@@ -218,9 +210,10 @@ async function bring(paced: Paced, { book, editionId }: ChosenBook, items: OwnLi
     }
   }
   const { id } = item;
-  const readings = await readingsToAdd(paced, item, book.passes);
-  if (!isNew && readings.length > 0) outcome.read += 1;
-  for (const pass of readings) {
+  const { passes } = planFor(book.passes, item, await recordedFor(paced, book, item));
+  // Counted as added, not also as read.
+  if (ownership === 'skip' && passes.length > 0) outcome.read += 1;
+  for (const pass of passes) {
     await paced(() => unwrap(createReading(id, { ...pass, outcome: 'finished' })));
   }
 }
